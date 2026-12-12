@@ -52,10 +52,10 @@ export async function hashSenha(senha) {
   return `scrypt$${N}$${R}$${P}$${sal.toString('base64')}$${(await scrypt(senha, sal)).toString('base64')}`;
 }
 export async function conferirSenha(senha, hash) {
-  const [alg, n, r, , sal, esperado] = String(hash).split('$');
+  const [alg, n, r, p, sal, esperado] = String(hash).split('$');
   if (alg !== 'scrypt') return false;
   let obtido;
-  try { obtido = await scrypt(senha, Buffer.from(sal, 'base64'), { N: Number(n) || N, r: Number(r) || R }); } catch { return false; }
+  try { obtido = await scrypt(senha, Buffer.from(sal, 'base64'), { N: Number(n) || N, r: Number(r) || R, p: Number(p) || P }); } catch { return false; }
   const alvo = Buffer.from(esperado, 'base64');
   return obtido.length === alvo.length && crypto.timingSafeEqual(obtido, alvo);
 }
