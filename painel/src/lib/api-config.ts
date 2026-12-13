@@ -74,6 +74,8 @@ export type EventoWebhook =
 export interface Webhook {
   id: number;
   url: string;
+  tipo: 'webhook' | 'telegram';
+  destino: string | null;
   eventos: EventoWebhook[];
   ativo: boolean;
   falhas_seguidas: number;
@@ -99,7 +101,9 @@ export const webhooksApi = {
   listar: () => api<{ webhooks: Webhook[]; eventos: EventoWebhook[] }>('/api/webhooks'),
   criar: (dados: { url: string; eventos: EventoWebhook[] }) =>
     api<{ webhook: Webhook; segredo: string; aviso: string }>('/api/webhooks', { method: 'POST', body: dados }),
-  atualizar: (id: number, dados: { url?: string; eventos?: EventoWebhook[]; ativo?: boolean }) =>
+  criarTelegram: (dados: { token: string; chat_id: string; eventos: EventoWebhook[] }) =>
+    api<{ webhook: Webhook }>('/api/webhooks', { method: 'POST', body: { tipo: 'telegram', ...dados } }),
+  atualizar: (id: number, dados: { url?: string; chat_id?: string; token?: string; eventos?: EventoWebhook[]; ativo?: boolean }) =>
     api<{ webhook: Webhook }>(`/api/webhooks/${id}`, { method: 'PATCH', body: dados }),
   excluir: (id: number) => api<{ ok: boolean }>(`/api/webhooks/${id}`, { method: 'DELETE' }),
   testar: (id: number) =>

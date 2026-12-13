@@ -846,6 +846,8 @@ const ROTULO_ENTREGA: Record<EntregaWebhook['situacao'], string> = {
   erro: 'Falhou',
 };
 
+const EVENTOS_TELEGRAM: EventoWebhook[] = ['intimacao.nova', 'processo.movimentacao_nova'];
+
 function AbaWebhooks() {
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [eventos, setEventos] = useState<EventoWebhook[]>([]);
@@ -861,6 +863,14 @@ function AbaWebhooks() {
   const [aberto, setAberto] = useState<number | null>(null);
   const [entregas, setEntregas] = useState<EntregaWebhook[]>([]);
   const [ocupado, setOcupado] = useState<number | null>(null);
+
+  // Estado do formulário Telegram
+  const [tgToken, setTgToken] = useState('');
+  const [tgChat, setTgChat] = useState('');
+  const [tgEventos, setTgEventos] = useState<EventoWebhook[]>([...EVENTOS_TELEGRAM]);
+  const [tgSalvando, setTgSalvando] = useState(false);
+  const [tgAberto, setTgAberto] = useState(false);
+  const [tgEditandoId, setTgEditandoId] = useState<number | null>(null); // null = criar novo
 
   async function carregar() {
     try {
@@ -968,12 +978,197 @@ function AbaWebhooks() {
     }
   }
 
+  function abrirFormTelegram(w?: Webhook) {
+    setTgEditandoId(w ? w.id : null);
+    setTgToken(''); // token nunca volta preenchido
+    setTgChat(w ? (w.destino ?? '') : '');
+    setTgEventos(w ? [...w.eventos] : [...EVENTOS_TELEGRAM]);
+    setTgAberto(true);
+  }
+
+  function fecharFormTelegram() { setTgAberto(false); }
+
+  async function salvarTelegram(e: FormEvent) {
+    e.preventDefault();
+    if (!tgEventos.length) { setErro('Escolha pelo menos um evento.'); return; }
+    setTgSalvando(true); setErro(null); setOk(null);
+    try {
+      if (tgEditandoId === null) {
+        await webhooksApi.criarTelegram({ token: tgToken, chat_id: tgChat, eventos: tgEventos });
+        setOk('Canal Telegram criado.');
+      } else {
+        const patch: { chat_id?: string; token?: string; eventos: EventoWebhook[] } = { eventos: tgEventos };
+        if (tgChat) patch.chat_id = tgChat;
+        if (tgToken) patch.token = tgToken;
+        await webhooksApi.atualizar(tgEditandoId, patch);
+        setOk('Canal Telegram atualizado.');
+      }
+      fecharFormTelegram();
+      await carregar();
+    } catch (err) {
+      setErro(mensagemDe(err, 'Erro ao salvar o canal Telegram.'));
+    } finally {
+      setTgSalvando(false);
+    }
+  }
+
+  const canalTelegram = webhooks.find((w) => w.tipo === 'telegram');
+
   return (
     <div className="space-y-4">
       <CaixaErro texto={erro} />
       <CaixaSucesso texto={ok} />
       {segredo && (
         <SegredoUmaVez titulo="Webhook criado: segredo de assinatura" valor={segredo.valor} aviso={segredo.aviso} aoFechar={() => setSegredo(null)} />
+      )}
+
+      <Cartao
+        titulo="Aviso por Telegram"
+        descricao="Receba no Telegram uma mensagem com a contagem quando chegarem intimações ou movimentações novas. A mensagem leva só a contagem, nunca dados de clientes ou processos."
+        acao={
+          !carregando && !canalTelegram ? (
+            <button type="button" onClick={() => abrirFormTelegram()} className={CLASSE_PRIMARIO}>
+              <Plus className="w-3.5 h-3.5" />
+              Configurar
+            </button>
+          ) : undefined
+        }
+      >
+        <p className="text-[11px] text-neutral-500 mb-3">
+          Crie um bot falando com @BotFather, mande uma mensagem para ele e use o ID do seu chat. A mensagem leva só a contagem, nunca dados de clientes.
+        </p>
+        {carregando ? (
+          <div className="text-sm text-neutral-500">Carregando...</div>
+        ) : canalTelegram ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-[#1c2026]">Chat: {canalTelegram.destino}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${canalTelegram.ativo ? 'bg-[#dff2ea] text-[#174f3d]' : 'bg-[#f3f1ec] text-neutral-600'}`}>
+                    {canalTelegram.ativo ? 'Ligado' : 'Desligado'}
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {canalTelegram.eventos.map((ev) => (
+                    <span key={ev} className="rounded-full bg-[#f3f1ec] px-2 py-0.5 text-[10px] text-[#1c2026]">{ROTULO_EVENTO[ev] ?? ev}</span>
+                  ))}
+                </div>
+                {canalTelegram.falhas_seguidas > 0 && (
+                  <div className="mt-1 text-[11px] text-red-700">
+                    {canalTelegram.falhas_seguidas} falha{canalTelegram.falhas_seguidas > 1 ? 's' : ''} seguida{canalTelegram.falhas_seguidas > 1 ? 's' : ''}
+                    {canalTelegram.ultimo_erro ? `: ${canalTelegram.ultimo_erro}` : ''}
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => void alternar(canalTelegram)} className={CLASSE_SECUNDARIO}>
+                  {canalTelegram.ativo ? 'Desligar' : 'Ligar'}
+                </button>
+                <button type="button" disabled={ocupado === canalTelegram.id || !canalTelegram.ativo} onClick={() => void testar(canalTelegram)} className={CLASSE_SECUNDARIO}>
+                  <Send className="w-3.5 h-3.5" />
+                  {ocupado === canalTelegram.id ? 'Testando...' : 'Enviar teste'}
+                </button>
+                <button type="button" onClick={() => void verEntregas(canalTelegram.id)} className={CLASSE_SECUNDARIO}>
+                  Histórico
+                </button>
+                <button type="button" onClick={() => abrirFormTelegram(canalTelegram)} title="Editar" className="p-2 rounded-full border border-black/[0.08] text-neutral-500 hover:text-[#e07a5f] hover:border-[#e07a5f] cursor-pointer">
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" onClick={() => setExcluir(canalTelegram)} title="Remover" className="p-2 rounded-full border border-black/[0.08] text-neutral-500 hover:text-red-600 hover:border-red-300 cursor-pointer">
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            {aberto === canalTelegram.id && (
+              <div className="rounded-2xl bg-[#faf9f7] border border-black/[0.06] p-3">
+                {entregas.length === 0 ? (
+                  <div className="text-xs text-neutral-500">Nenhuma entrega ainda.</div>
+                ) : (
+                  <table className="w-full text-xs">
+                    <thead><tr className="text-left text-neutral-500">
+                      <th className="font-medium pb-1.5">Evento</th>
+                      <th className="font-medium pb-1.5">Situação</th>
+                      <th className="font-medium pb-1.5">Tentativas</th>
+                      <th className="font-medium pb-1.5">Quando</th>
+                    </tr></thead>
+                    <tbody>{entregas.slice(0, 20).map((e) => (
+                      <tr key={e.id} className="border-t border-black/[0.05] align-top">
+                        <td className="py-1.5 pr-2">{ROTULO_EVENTO[e.evento as EventoWebhook] ?? e.evento}</td>
+                        <td className="py-1.5 pr-2">
+                          <span className={e.situacao === 'entregue' ? 'text-[#174f3d]' : e.situacao === 'erro' ? 'text-red-700' : 'text-neutral-600'}>
+                            {ROTULO_ENTREGA[e.situacao] ?? e.situacao}
+                          </span>
+                          {e.erro && <div className="text-[10px] text-neutral-500 break-all">{e.erro}</div>}
+                        </td>
+                        <td className="py-1.5 pr-2">{e.tentativas}</td>
+                        <td className="py-1.5 pr-2">{dataHora(e.entregue_em || e.criado_em)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="text-sm text-neutral-500">Canal não configurado.</div>
+        )}
+      </Cartao>
+
+      {tgAberto && (
+        <Modal titulo={tgEditandoId === null ? 'Configurar aviso por Telegram' : 'Editar canal Telegram'} aoFechar={fecharFormTelegram}>
+          <form onSubmit={salvarTelegram} className="space-y-3.5">
+            <div>
+              <Rotulo>Token do bot</Rotulo>
+              <input
+                type="password"
+                value={tgToken}
+                onChange={(e) => setTgToken(e.target.value)}
+                placeholder={tgEditandoId !== null ? '(deixe em branco para não alterar)' : '123456789:AAH...'}
+                required={tgEditandoId === null}
+                maxLength={120}
+                className={CLASSE_INPUT}
+                autoComplete="new-password"
+              />
+              <p className="mt-1 text-[11px] text-neutral-500">Obtenha com @BotFather. Nunca volta preenchido por segurança.</p>
+            </div>
+            <div>
+              <Rotulo>ID do chat</Rotulo>
+              <input
+                type="text"
+                value={tgChat}
+                onChange={(e) => setTgChat(e.target.value)}
+                placeholder="-1001234567890"
+                required={tgEditandoId === null}
+                maxLength={30}
+                className={CLASSE_INPUT}
+              />
+              <p className="mt-1 text-[11px] text-neutral-500">ID numérico do chat ou grupo onde você quer receber os avisos.</p>
+            </div>
+            <div>
+              <Rotulo>Eventos</Rotulo>
+              <div className="space-y-1.5">
+                {EVENTOS_TELEGRAM.map((ev) => (
+                  <label key={ev} className="flex items-center gap-2 text-sm text-[#1c2026] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={tgEventos.includes(ev)}
+                      onChange={(e) => setTgEventos((l) => (e.target.checked ? [...l, ev] : l.filter((x) => x !== ev)))}
+                      className="accent-[#e07a5f]"
+                    />
+                    {ROTULO_EVENTO[ev] ?? ev}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={fecharFormTelegram} className={CLASSE_SECUNDARIO}>Cancelar</button>
+              <button type="submit" disabled={tgSalvando} className={CLASSE_PRIMARIO}>
+                {tgSalvando ? 'Salvando...' : tgEditandoId === null ? 'Configurar' : 'Salvar'}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       <Cartao
@@ -988,11 +1183,11 @@ function AbaWebhooks() {
       >
         {carregando ? (
           <div className="text-sm text-neutral-500">Carregando...</div>
-        ) : webhooks.length === 0 ? (
+        ) : webhooks.filter((w) => w.tipo !== 'telegram').length === 0 ? (
           <div className="text-sm text-neutral-500">Nenhum webhook cadastrado.</div>
         ) : (
           <div className="divide-y divide-black/[0.06]">
-            {webhooks.map((w) => (
+            {webhooks.filter((w) => w.tipo !== 'telegram').map((w) => (
               <div key={w.id} className={`py-3.5 space-y-2 ${!w.ativo ? 'opacity-70' : ''}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -1137,8 +1332,10 @@ function AbaWebhooks() {
 
       {excluir && (
         <Confirmacao
-          titulo="Excluir webhook?"
-          texto={`Os avisos para ${excluir.url} param, e o histórico de entregas dele é apagado. Não dá para desfazer.`}
+          titulo={excluir.tipo === 'telegram' ? 'Remover canal Telegram?' : 'Excluir webhook?'}
+          texto={excluir.tipo === 'telegram'
+            ? `Os avisos para o chat ${excluir.destino} param, e o histórico de entregas é apagado. Não dá para desfazer.`
+            : `Os avisos para ${excluir.url} param, e o histórico de entregas dele é apagado. Não dá para desfazer.`}
           rotulo="Excluir"
           aoCancelar={() => setExcluir(null)}
           aoConfirmar={async () => {
