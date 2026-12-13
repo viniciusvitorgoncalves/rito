@@ -16,10 +16,12 @@ export const recebidosFake = []; // exportado para limpeza nos testes
 let cookieDono, cookieAdv, cookieClean, contaIdDono;
 
 async function req(metodo, caminho, { corpo, cookie } = {}) {
+  const ehEscrita = !['GET', 'HEAD'].includes(metodo);
   const res = await fetch(`${base}${caminho}`, {
     method: metodo,
     headers: {
-      ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      // servidor exige Content-Type: application/json em toda escrita (proteção CSRF)
+      ...(ehEscrita ? { 'Content-Type': 'application/json' } : {}),
       ...(cookie ? { Cookie: cookie } : {}),
     },
     body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
@@ -479,10 +481,11 @@ test('dados NULL na entrega Telegram não lança erro e a entrega é processada'
   assert.equal(criado.status, 201, JSON.stringify(criado.dados));
   const whId = criado.dados.webhook.id;
 
-  // Insere entrega com dados NULL (typeof null === 'object' causava crash antes da correção)
+  // Insere entrega com dados JSON null (typeof null === 'object' causava crash antes da correção).
+  // A coluna é NOT NULL (SQL), mas aceita JSON null ('null'::jsonb) — pg devolve null JS.
   await comConta(contaIdDono, () =>
     q(`INSERT INTO webhook_entregas (webhook_id, evento, dados, proxima_tentativa)
-       VALUES ($1, 'intimacao.nova', NULL, now() - interval '1 second')`, [whId]));
+       VALUES ($1, 'intimacao.nova', $2, now() - interval '1 second')`, [whId, JSON.stringify(null)]));
 
   await assert.doesNotReject(() => rodadaWebhooks(), 'rodada não deve lançar com dados NULL');
 
@@ -494,8 +497,8 @@ test('dados NULL na entrega Telegram não lança erro e a entrega é processada'
   await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
 });
 
-// ---------------------------------------------------------------- Achado 2: índice único por escritório
-test('segundo canal Telegram no mesmo escritório é rejeitado', async () => {
+// ---------------------------------------------------------------- Achado 2: unicidade do canal Telegram por escritório
+test('segundo canal Telegram no mesmo escritório é rejeitado com 409', async () => {
   const criado1 = await req('POST', '/api/webhooks', {
     cookie: cookieClean,
     corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
@@ -506,7 +509,8 @@ test('segundo canal Telegram no mesmo escritório é rejeitado', async () => {
     cookie: cookieClean,
     corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: '-9999999999', eventos: ['intimacao.nova'] },
   });
-  assert.notEqual(criado2.status, 201, `segundo canal deve ser rejeitado, recebeu ${criado2.status}`);
+  assert.equal(criado2.status, 409, `segundo canal deve retornar 409, recebeu ${criado2.status}`);
+  assert.ok(criado2.dados?.erro?.includes('Já existe'), `mensagem deve indicar canal existente: ${JSON.stringify(criado2.dados)}`);
 
   await req('DELETE', `/api/webhooks/${criado1.dados.webhook.id}`, { cookie: cookieClean });
 });

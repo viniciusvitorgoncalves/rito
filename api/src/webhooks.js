@@ -237,6 +237,8 @@ export async function rotasWebhooks(req, caminho, corpo, u) {
   if (caminho === '/api/webhooks' && m === 'POST') {
     if (Number((await linha('SELECT count(*) AS n FROM webhooks')).n) >= 10) falha(409, 'Limite de 10 webhooks por escritório.');
     if (corpo.tipo === 'telegram') {
+      // 'telegram' é constante — sem parâmetro evita prepared statement e resultado stale no PGlite
+      if (await linha(`SELECT id FROM webhooks WHERE tipo = 'telegram'`)) falha(409, 'Já existe um canal Telegram para este escritório.');
       if (!tokenValido(corpo.token)) falha(400, 'Token do bot inválido (formato: 123456789:AAH…).');
       if (!chatValido(String(corpo.chat_id ?? ''))) falha(400, 'chat_id inválido (use o ID numérico do chat).');
       const eventos = eventosDe(corpo.eventos, EVENTOS_TELEGRAM);
