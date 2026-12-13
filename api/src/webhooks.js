@@ -147,6 +147,7 @@ async function entregar(e) {
 
 // Cada rodada: reserva o lote (a próxima tentativa vai 5 min para frente, então outra rodada não pega o mesmo item),
 // solta a conexão do banco, faz os envios HTTP e volta ao banco só para gravar o resultado.
+// Canal Telegram: agrupa as entregas do lote por (webhook_id, evento) e envia UMA mensagem por grupo.
 export async function rodadaWebhooks({ limite = 50 } = {}) {
   const contas = (await banco().query('SELECT id FROM contas WHERE ativo ORDER BY id')).rows;
   let feitas = 0;
@@ -156,8 +157,14 @@ export async function rodadaWebhooks({ limite = 50 } = {}) {
           SELECT id FROM webhook_entregas WHERE situacao = 'pendente' AND proxima_tentativa <= now() ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED)
         UPDATE webhook_entregas e SET proxima_tentativa = now() + interval '5 minutes' FROM lote, webhooks w
         WHERE e.id = lote.id AND w.id = e.webhook_id
-        RETURNING e.id, e.webhook_id, e.evento, e.dados, e.criado_em, e.tentativas, w.url, w.ativo, w.segredo_cifrado`, [limite]));
-      for (const e of lote) {
+        RETURNING e.id, e.webhook_id, e.evento, e.dados, e.criado_em, e.tentativas, w.url, w.ativo, w.segredo_cifrado, w.tipo, w.destino`, [limite]));
+
+      // Separa Telegram (agrupa) dos webhooks comuns (processa um a um)
+      const telegram = lote.filter((e) => e.tipo === 'telegram' && e.ativo);
+      const comuns = lote.filter((e) => e.tipo !== 'telegram');
+
+      // Webhooks comuns: caminho atual inalterado
+      for (const e of comuns) {
         let r;
         if (!e.ativo) r = { status: null, erro: 'Webhook desativado.' };
         else {
@@ -169,6 +176,34 @@ export async function rodadaWebhooks({ limite = 50 } = {}) {
         await comConta(c.id, () => (e.ativo ? registrarEntrega(e, r)
           : query(`UPDATE webhook_entregas SET situacao = 'erro', erro = 'Webhook desativado.' WHERE id = $1`, [e.id])));
         feitas++;
+      }
+      // Entregas Telegram desativadas: marca erro
+      for (const e of lote.filter((e) => e.tipo === 'telegram' && !e.ativo)) {
+        await comConta(c.id, () => query(`UPDATE webhook_entregas SET situacao = 'erro', erro = 'Webhook desativado.' WHERE id = $1`, [e.id]));
+        feitas++;
+      }
+
+      // Telegram: agrupa por (webhook_id, evento) e envia uma mensagem por grupo
+      const grupos = new Map(); // chave = `${webhook_id}|${evento}`
+      for (const e of telegram) {
+        const chave = `${e.webhook_id}|${e.evento}`;
+        if (!grupos.has(chave)) grupos.set(chave, { ref: e, itens: [] });
+        grupos.get(chave).itens.push(e);
+      }
+      for (const { ref, itens } of grupos.values()) {
+        const token = decifrar(ref.segredo_cifrado, CONTEXTO.telegram(c.id));
+        let r;
+        if (!token) {
+          r = { status: null, erro: 'Token do Telegram ilegível (chave mestra trocada?). Reconfigure o canal.' };
+        } else {
+          const dados = itens.map((e) => (typeof e.dados === 'object' ? e.dados : {}));
+          const texto = mensagemTelegram(ref.evento, dados, process.env.RITO_URL_PUBLICA);
+          const resultado = await postar(urlEnvio(token), corpoEnvio(ref.destino, texto), {});
+          r = { ...resultado, erro: limparErro(resultado.erro ?? (resultado.status && resultado.status >= 400 ? `HTTP ${resultado.status}` : null), token) };
+        }
+        // Aplica o mesmo resultado a todas as entregas do grupo
+        await comConta(c.id, () => Promise.all(itens.map((e) => registrarEntrega(e, r))));
+        feitas += itens.length;
       }
     } catch (e) { console.error(`Webhooks (conta ${c.id}):`, e.message); }
   }

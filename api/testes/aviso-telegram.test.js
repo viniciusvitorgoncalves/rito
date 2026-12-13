@@ -344,3 +344,123 @@ test('Task 3: segredo no banco fica cifrado e é recuperável via decifrar', asy
 
   await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
 });
+
+// ---------------------------------------------------------------- Task 4: entrega agrupada na rodada
+test('Task 4: 30 entregas processo.movimentacao_nova viram 1 mensagem com contagem 30', async () => {
+  recebidosFake.length = 0;
+  respostaFake = 200;
+  const { comConta, query: q, linhas: ls } = await import('../src/db.js');
+  const { rodadaWebhooks } = await import('../src/webhooks.js');
+
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['processo.movimentacao_nova'] },
+  });
+  assert.equal(criado.status, 201, JSON.stringify(criado.dados));
+  const whId = criado.dados.webhook.id;
+
+  await comConta(contaIdDono, async () => {
+    for (let i = 0; i < 30; i++) {
+      await q(`INSERT INTO webhook_entregas (webhook_id, evento, dados, proxima_tentativa)
+        VALUES ($1, 'processo.movimentacao_nova', $2, now() - interval '1 second')`,
+        [whId, JSON.stringify({ novas: 1 })]);
+    }
+  });
+
+  await rodadaWebhooks();
+
+  assert.equal(recebidosFake.length, 1, `deve enviar 1 mensagem, enviou ${recebidosFake.length}`);
+  const corpo = JSON.parse(recebidosFake[0].body);
+  assert.equal(corpo.chat_id, CHAT_FAKE);
+  assert.ok(corpo.text.includes('30'), `texto deve conter 30, foi: "${corpo.text}"`);
+  assert.ok(corpo.text.includes('movimentaç'), `texto deve falar de movimentações, foi: "${corpo.text}"`);
+
+  const entregas = await comConta(contaIdDono, () =>
+    ls('SELECT situacao FROM webhook_entregas WHERE webhook_id = $1', [whId]));
+  assert.ok(entregas.every((e) => e.situacao === 'entregue'), 'todas devem ficar entregue');
+
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
+});
+
+test('Task 4: intimacao.nova e movimentacao_nova do mesmo canal geram 2 mensagens distintas', async () => {
+  recebidosFake.length = 0;
+  respostaFake = 200;
+  const { comConta, query: q } = await import('../src/db.js');
+  const { rodadaWebhooks } = await import('../src/webhooks.js');
+
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova', 'processo.movimentacao_nova'] },
+  });
+  const whId = criado.dados.webhook.id;
+
+  await comConta(contaIdDono, async () => {
+    await q(`INSERT INTO webhook_entregas (webhook_id, evento, dados, proxima_tentativa)
+      VALUES ($1, 'intimacao.nova', $2, now() - interval '1 second')`,
+      [whId, JSON.stringify({ intimacoes: [{}] })]);
+    await q(`INSERT INTO webhook_entregas (webhook_id, evento, dados, proxima_tentativa)
+      VALUES ($1, 'processo.movimentacao_nova', $2, now() - interval '1 second')`,
+      [whId, JSON.stringify({ novas: 2 })]);
+  });
+
+  await rodadaWebhooks();
+  assert.equal(recebidosFake.length, 2, `deve enviar 2 mensagens, enviou ${recebidosFake.length}`);
+
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
+});
+
+test('Task 4: servidor Telegram 500 — entregas ficam pendente/erro com tentativas=1', async () => {
+  recebidosFake.length = 0;
+  respostaFake = 500;
+  const { comConta, query: q, linhas: ls } = await import('../src/db.js');
+  const { rodadaWebhooks } = await import('../src/webhooks.js');
+
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  const whId = criado.dados.webhook.id;
+
+  await comConta(contaIdDono, () =>
+    q(`INSERT INTO webhook_entregas (webhook_id, evento, dados, proxima_tentativa)
+      VALUES ($1, 'intimacao.nova', $2, now() - interval '1 second')`,
+      [whId, JSON.stringify({ intimacoes: [{}] })]));
+
+  await rodadaWebhooks();
+
+  const entregas = await comConta(contaIdDono, () =>
+    ls(`SELECT situacao, tentativas FROM webhook_entregas WHERE webhook_id = $1`, [whId]));
+  assert.ok(entregas.length > 0, 'deve ter entrega');
+  assert.ok(['pendente', 'erro'].includes(entregas[0].situacao), 'deve ficar pendente ou erro');
+  assert.ok(entregas[0].tentativas >= 1, 'tentativas deve ser >= 1');
+
+  respostaFake = 200;
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
+});
+
+test('Task 4: corpo da mensagem não contém numero_cnj mesmo que dados o tragam', async () => {
+  recebidosFake.length = 0;
+  respostaFake = 200;
+  const { comConta, query: q } = await import('../src/db.js');
+  const { rodadaWebhooks } = await import('../src/webhooks.js');
+
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['processo.movimentacao_nova'] },
+  });
+  const whId = criado.dados.webhook.id;
+
+  await comConta(contaIdDono, () =>
+    q(`INSERT INTO webhook_entregas (webhook_id, evento, dados, proxima_tentativa)
+      VALUES ($1, 'processo.movimentacao_nova', $2, now() - interval '1 second')`,
+      [whId, JSON.stringify({ novas: 1, numero_cnj: '0001234-56.2023.8.26.0001', cliente: 'João Secreto' })]));
+
+  await rodadaWebhooks();
+
+  assert.equal(recebidosFake.length, 1, 'deve ter enviado 1 mensagem');
+  const corpoMsg = JSON.parse(recebidosFake[0].body);
+  assert.ok(!corpoMsg.text.includes('0001234'), 'não deve expor número CNJ');
+  assert.ok(!corpoMsg.text.includes('João'), 'não deve expor nome de cliente');
+
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
+});
