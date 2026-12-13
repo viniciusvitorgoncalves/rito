@@ -400,6 +400,22 @@ só identificadores (nunca o texto da publicação). Cabeçalhos: `X-Rito-Evento
 endereço interno (conferido na hora de conectar), sem redirecionamento; falhou, tenta de novo em 1 min, 5 min, 30 min,
 2 h e 12 h.
 
+### Canal Telegram (responsável)
+
+Envia uma mensagem no Telegram quando há novas intimações ou movimentações, sem expor números de processo, nomes de cliente
+ou textos de publicação — apenas a contagem e o link do painel.
+
+| | |
+|---|---|
+| `POST /api/webhooks` com `tipo: "telegram"` | `{ tipo: "telegram", token: "<bot token>", chat_id: "<chat id>", eventos: [...] }` |
+| `PATCH /api/webhooks/:id` | Atualiza `chat_id` e/ou `token`; `token` omitido mantém o atual |
+| `POST /api/webhooks/:id/testar` | Envia mensagem de teste ao chat configurado |
+
+Eventos permitidos: `intimacao.nova`, `processo.movimentacao_nova`. Apenas um canal por escritório. O token é armazenado
+cifrado (AES-256-GCM) e nunca aparece em respostas da API, colunas de erro, logs ou backups em texto claro. A URL de
+envio é fixa (`https://api.telegram.org/bot<token>/sendMessage`), nunca vem do usuário. Entregas do mesmo evento na
+mesma rodada geram **uma só mensagem** no Telegram.
+
 ### Tokens de API pessoais
 | | |
 |---|---|
