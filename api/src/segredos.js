@@ -27,6 +27,8 @@ export const CONTEXTO = {
   waProvedor: (contaId, provedor) => `wa:provedor:conta:${contaId}:${provedor}`,
   // token e App Secret do app da Meta (Instagram, Lead Ads, campanhas)
   meta: (contaId) => `meta:conta:${contaId}`,
+  // token do bot do Telegram
+  telegram: (contaId) => `telegram:conta:${contaId}`,
 };
 const GERAL = 'geral'; // quem não passa contexto
 const aad = (contexto) => Buffer.from(`rito:${contexto ?? GERAL}`, 'utf8');
