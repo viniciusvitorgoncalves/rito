@@ -38,22 +38,6 @@ Prazos, processos, clientes, WhatsApp, agenda e financeiro num lugar só, com o 
 
 </div>
 
-## 🚧 Pedágio
-
-O Rito é grátis. O pedágio não custa nada: é seguir quem fez. Dentro do painel, a página **Pedágio** tem os mesmos botões.
-
-- [ ] [Seguir o @mongarde_ no X](https://x.com/mongarde_)
-- [ ] [Seguir o @ulyssesvercosa no X](https://x.com/ulyssesvercosa)
-- [ ] [Seguir o @_Anderson_kl no X](https://x.com/_Anderson_kl)
-- [ ] [Seguir o @FelipeMolenda no X](https://x.com/FelipeMolenda)
-- [ ] [Seguir o @euyuriadriel no X](https://x.com/euyuriadriel)
-- [ ] [Seguir o @lucashfelix47 no X](https://x.com/lucashfelix47)
-- [ ] [Seguir o @Rakiidan no X](https://x.com/Rakiidan)
-- [ ] [Seguir o @cavalcareadv no X](https://x.com/cavalcareadv)
-- [ ] [Seguir o @luizhfr9 no X](https://x.com/luizhfr9)
-- [ ] [Seguir o @alcymarjunior no X](https://x.com/alcymarjunior)
-- [ ] ⭐ Dar uma estrela aqui no Rito
-
 ## Instalação rápida
 
 Para testar no seu computador. Precisa só do **Node.js 24+**: não precisa de PostgreSQL nem Docker.

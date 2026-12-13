@@ -10,19 +10,11 @@ export interface Contribuidor {
   papel?: string;
 }
 
-export const CONTRIBUIDORES: Contribuidor[] = [
-  { x: 'ulyssesvercosa' },
-  { x: '_Anderson_kl' },
-  { x: 'FelipeMolenda' },
-  { x: 'euyuriadriel' },
-  { x: 'lucashfelix47' },
-  { x: 'Rakiidan' },
-  { x: 'cavalcareadv' },
-  { x: 'luizhfr9' },
-  { x: 'alcymarjunior' },
-];
+export const CONTRIBUIDORES: Contribuidor[] = [];
 
 /** quem criou o Rito: aparece no fim da página Pedágio ("quer mais projetos como esse?"). Vazio = não aparece. */
-export const AUTOR_X = 'mongarde_';
+export const AUTOR_X = '';
 
 export const linkSeguir = (x: string) => `https://x.com/intent/follow?screen_name=${encodeURIComponent(x)}`;
+
+
