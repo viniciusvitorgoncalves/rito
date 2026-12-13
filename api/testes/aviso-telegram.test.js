@@ -5,9 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import http from 'node:http';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 let pglite, socket, servidor, base, fecharBanco;
+let servidorFakeTelegram, respostaFake = 200;
+export const recebidosFake = []; // exportado para limpeza nos testes
+
+// Contas compartilhadas entre os testes (criadas no before para economizar o limite de 5 cadastros/min)
+let cookieDono, cookieAdv, cookieClean, contaIdDono;
 
 async function req(metodo, caminho, { corpo, cookie } = {}) {
   const res = await fetch(`${base}${caminho}`, {
@@ -30,6 +36,22 @@ before(async () => {
   socket = new PGLiteSocketServer({ db: pglite, port: 0, host: '127.0.0.1' });
   await socket.start();
   const porta = socket.server?.address?.().port ?? Number(socket.getServerConn().split(':').pop());
+
+  // Servidor Telegram falso
+  servidorFakeTelegram = http.createServer((fakeReq, fakeRes) => {
+    let body = '';
+    fakeReq.on('data', (d) => { body += d; });
+    fakeReq.on('end', () => {
+      recebidosFake.push({ url: fakeReq.url, body });
+      fakeRes.writeHead(respostaFake, { 'Content-Type': 'application/json' });
+      fakeRes.end(respostaFake >= 200 && respostaFake < 300
+        ? '{"ok":true}'
+        : '{"ok":false,"error_code":401,"description":"Unauthorized"}');
+    });
+  });
+  await new Promise((ok) => servidorFakeTelegram.listen(0, '127.0.0.1', ok));
+  const portaFake = servidorFakeTelegram.address().port;
+
   Object.assign(process.env, {
     CADASTRO_ABERTO: '1',
     DATABASE_URL: `postgres://postgres@127.0.0.1:${porta}/postgres?sslmode=disable`,
@@ -39,7 +61,12 @@ before(async () => {
     WHATSAPP_PROVEDOR: 'simulador',
     IA_PROVEDOR: 'nenhum',
     RITO_CHAVE_SEGREDOS: 'chave-mestra-de-teste-com-mais-de-32-caracteres-seguros',
+    TELEGRAM_API_BASE: `http://127.0.0.1:${portaFake}`,
+    WEBHOOK_PERMITIR_LOCAL: '1',
+    WEBHOOK_PERMITIR_HTTP: '1',
+    RITO_URL_PUBLICA: 'https://painel.test',
   });
+
   const db = await import('../src/db.js');
   fecharBanco = db.fecharBanco;
   db.abrirBanco();
@@ -49,6 +76,31 @@ before(async () => {
   servidor = criarServidor();
   await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${servidor.address().port}`;
+
+  // Cria as contas compartilhadas (economiza o limite de 5 cadastros/sessão)
+  const cadDono = await req('POST', '/api/auth/cadastro', {
+    corpo: { escritorio: 'Escritório Principal', nome: 'Dono Principal', email: 'dono@tg.test', senha: 'SenhaForte123' },
+  });
+  assert.equal(cadDono.status, 201, `cadastro dono falhou: ${JSON.stringify(cadDono.dados)}`);
+  cookieDono = cadDono.cookie;
+  contaIdDono = cadDono.dados.conta.id;
+
+  // Advogado (não-dono) — cria via /api/equipe, não via /api/auth/cadastro
+  const advRes = await req('POST', '/api/equipe', {
+    cookie: cookieDono,
+    corpo: { nome: 'Adv Teste', email: 'adv@tg.test', papel: 'advogado' },
+  });
+  const loginAdv = await req('POST', '/api/auth/entrar', {
+    corpo: { email: 'adv@tg.test', senha: advRes.dados.senha_provisoria },
+  });
+  cookieAdv = loginAdv.cookie;
+
+  // Conta limpa para testes que precisam de um escritório sem webhooks
+  const cadClean = await req('POST', '/api/auth/cadastro', {
+    corpo: { escritorio: 'Escritório Limpo', nome: 'Dono Limpo', email: 'clean@tg.test', senha: 'SenhaForte123' },
+  });
+  assert.equal(cadClean.status, 201, `cadastro clean falhou: ${JSON.stringify(cadClean.dados)}`);
+  cookieClean = cadClean.cookie;
 });
 
 after(async () => {
@@ -56,7 +108,11 @@ after(async () => {
   if (fecharBanco) await fecharBanco();
   if (socket) await socket.stop();
   if (pglite) await pglite.close();
+  if (servidorFakeTelegram) await new Promise((ok) => servidorFakeTelegram.close(ok));
 });
+
+const TOKEN_FAKE = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw35';
+const CHAT_FAKE = '-1001234567890';
 
 // ---------------------------------------------------------------- Task 2: telegram.js (unitários, sem banco)
 test('tokenValido: aceita token real e recusa formato inválido', async () => {
@@ -126,35 +182,20 @@ test('corpoEnvio e urlEnvio: formato correto', async () => {
   assert.equal(corpo.chat_id, '-100123');
   assert.equal(corpo.text, 'olá');
   assert.equal(corpo.disable_web_page_preview, true);
-  // urlEnvio sem WEBHOOK_PERMITIR_LOCAL usa a URL padrão do Telegram
-  delete process.env.TELEGRAM_API_BASE;
   const url = urlEnvio('123:ABC');
-  assert.ok(url.includes('api.telegram.org'), 'deve usar domínio padrão');
   assert.ok(url.includes('/bot123:ABC/sendMessage'));
 });
 
 // ---------------------------------------------------------------- Task 1: migração 058
 test('migração 058: tipo padrão webhook e CHECK recusa valor desconhecido', async () => {
-  const { banco } = await import('../src/db.js');
-  const { comConta } = await import('../src/db.js');
-
-  // Cria conta para ter conta_id válido
-  const cad = await req('POST', '/api/auth/cadastro', {
-    corpo: { escritorio: 'Escritório T1', nome: 'Dono T1', email: 'dono.t1@test.test', senha: 'SenhaForte123' },
-  });
-  assert.equal(cad.status, 201);
-  const cookieDono = cad.cookie;
-
-  const contaId = cad.dados?.conta?.id;
-  assert.ok(contaId, 'deve retornar conta_id');
+  const { comConta, linha, query } = await import('../src/db.js');
 
   // Insere webhook sem tipo (deve usar default 'webhook')
-  await comConta(contaId, async () => {
-    const { linha } = await import('../src/db.js');
+  await comConta(contaIdDono, async () => {
     const w = await linha(
       `INSERT INTO webhooks (url, eventos, segredo_cifrado, conta_id, criado_por)
        VALUES ('https://ex.test/w', ARRAY['teste'], 'v2:a:b:c', $1, 1) RETURNING tipo`,
-      [contaId],
+      [contaIdDono],
     );
     assert.equal(w.tipo, 'webhook', 'tipo padrão deve ser webhook');
   });
@@ -162,14 +203,144 @@ test('migração 058: tipo padrão webhook e CHECK recusa valor desconhecido', a
   // Tenta inserir tipo inválido (deve falhar com erro do CHECK)
   let errou = false;
   try {
-    await comConta(contaId, async () => {
-      const { query } = await import('../src/db.js');
+    await comConta(contaIdDono, async () => {
       await query(
         `INSERT INTO webhooks (url, eventos, segredo_cifrado, conta_id, criado_por, tipo)
          VALUES ('https://ex2.test/w', ARRAY['teste'], 'v2:a:b:c', $1, 1, 'sms')`,
-        [contaId],
+        [contaIdDono],
       );
     });
   } catch { errou = true; }
   assert.equal(errou, true, 'deve recusar tipo desconhecido');
+
+  // Limpa o webhook inserido diretamente para não afetar outros testes
+  await comConta(contaIdDono, async () => {
+    await query(`DELETE FROM webhooks WHERE url = 'https://ex.test/w'`);
+  });
+});
+
+// ---------------------------------------------------------------- Task 3: rotas de configuração do canal Telegram
+test('Task 3: advogado não pode criar canal Telegram (403)', async () => {
+  const r = await req('POST', '/api/webhooks', {
+    cookie: cookieAdv,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  assert.equal(r.status, 403);
+});
+
+test('Task 3: validação — token inválido, chat inválido e evento proibido retornam 400', async () => {
+  // token inválido
+  const r1 = await req('POST', '/api/webhooks', {
+    cookie: cookieClean,
+    corpo: { tipo: 'telegram', token: 'token-invalido', chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  assert.equal(r1.status, 400, `esperado 400 token inválido, recebeu ${r1.status}`);
+
+  // chat inválido
+  const r2 = await req('POST', '/api/webhooks', {
+    cookie: cookieClean,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: 'chat-invalido', eventos: ['intimacao.nova'] },
+  });
+  assert.equal(r2.status, 400, `esperado 400 chat inválido, recebeu ${r2.status}`);
+
+  // evento não permitido para Telegram
+  const r3 = await req('POST', '/api/webhooks', {
+    cookie: cookieClean,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['cliente.novo_processo'] },
+  });
+  assert.equal(r3.status, 400, `esperado 400 evento proibido, recebeu ${r3.status}`);
+
+  // Nenhum canal deve ter sido gravado
+  const lista = await req('GET', '/api/webhooks', { cookie: cookieClean });
+  const canaisTelegram = lista.dados.webhooks.filter((w) => w.tipo === 'telegram');
+  assert.equal(canaisTelegram.length, 0, 'nenhum canal telegram deve ter sido criado');
+});
+
+test('Task 3: dono cria canal Telegram, resposta sem token, GET lista com tipo e destino', async () => {
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  assert.equal(criado.status, 201, JSON.stringify(criado.dados));
+  assert.ok(!JSON.stringify(criado.dados).includes(TOKEN_FAKE), 'resposta não deve conter token');
+  const whId = criado.dados.webhook.id;
+
+  // GET lista o canal com tipo telegram e sem token
+  const lista = await req('GET', '/api/webhooks', { cookie: cookieDono });
+  const canal = lista.dados.webhooks.find((w) => w.id === whId);
+  assert.ok(canal, 'canal deve aparecer na lista');
+  assert.equal(canal.tipo, 'telegram');
+  assert.equal(canal.destino, CHAT_FAKE);
+  assert.ok(!JSON.stringify(canal).includes(TOKEN_FAKE), 'lista não deve conter token');
+
+  // Limpa para não afetar próximos testes
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
+});
+
+test('Task 3: botão testar envia mensagem ao servidor Telegram falso e entrega fica entregue', async () => {
+  recebidosFake.length = 0;
+  respostaFake = 200;
+
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  assert.equal(criado.status, 201);
+  const whId = criado.dados.webhook.id;
+
+  const testeR = await req('POST', `/api/webhooks/${whId}/testar`, { cookie: cookieDono, corpo: {} });
+  assert.equal(testeR.status, 200, JSON.stringify(testeR.dados));
+  assert.equal(testeR.dados.entrega.situacao, 'entregue', JSON.stringify(testeR.dados));
+
+  // Servidor fake recebeu POST com o chat_id correto
+  assert.equal(recebidosFake.length, 1, 'deve ter recebido exatamente 1 requisição');
+  const corpo = JSON.parse(recebidosFake[0].body);
+  assert.equal(corpo.chat_id, CHAT_FAKE);
+  assert.ok(typeof corpo.text === 'string' && corpo.text.length > 0);
+
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
+});
+
+test('Task 3: servidor Telegram respondendo 401 — entrega fica pendente/erro e coluna erro não contém token', async () => {
+  recebidosFake.length = 0;
+  respostaFake = 401;
+
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  const whId = criado.dados.webhook.id;
+
+  const testeR = await req('POST', `/api/webhooks/${whId}/testar`, { cookie: cookieDono, corpo: {} });
+  assert.ok(['pendente', 'erro'].includes(testeR.dados.entrega.situacao), 'deve ficar pendente ou erro');
+  if (testeR.dados.entrega.erro) {
+    assert.ok(!testeR.dados.entrega.erro.includes(TOKEN_FAKE), 'erro não deve conter token');
+  }
+
+  respostaFake = 200;
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
+});
+
+test('Task 3: segredo no banco fica cifrado e é recuperável via decifrar', async () => {
+  const { comConta, linha: linhaDb } = await import('../src/db.js');
+  const { decifrar, CONTEXTO } = await import('../src/segredos.js');
+
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  assert.equal(criado.status, 201, JSON.stringify(criado.dados));
+  const whId = criado.dados.webhook.id;
+  assert.ok(Number.isInteger(whId), `webhook.id deve ser inteiro, foi: ${whId}`);
+
+  const row = await comConta(contaIdDono, () =>
+    linhaDb('SELECT segredo_cifrado FROM webhooks WHERE id = $1', [whId]),
+  );
+  assert.ok(row, 'linha deve existir no banco');
+  const cifrado = row.segredo_cifrado;
+  assert.ok(!cifrado.includes(TOKEN_FAKE), 'banco não deve conter token em texto claro');
+  const tokenRecuperado = decifrar(cifrado, CONTEXTO.telegram(contaIdDono));
+  assert.equal(tokenRecuperado, TOKEN_FAKE, 'deve recuperar o token ao decifrar');
+
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
 });

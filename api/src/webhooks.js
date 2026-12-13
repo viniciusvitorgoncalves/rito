@@ -17,6 +17,10 @@ import https from 'node:https';
 import { banco, comConta, linha, linhas, query } from './db.js';
 import { falha, booleano } from './http.js';
 import { cifrar, decifrar, CONTEXTO } from './segredos.js';
+import { tokenValido, chatValido, mensagemTelegram, corpoEnvio, urlEnvio, limparErro } from './telegram.js';
+
+// Eventos permitidos em canais Telegram (só os que têm template de mensagem)
+const EVENTOS_TELEGRAM = ['intimacao.nova', 'processo.movimentacao_nova'];
 
 export const EVENTOS = ['processo.movimentacao_nova', 'processo.nao_encontrado', 'intimacao.nova', 'cliente.novo_processo'];
 const ESPERAS_MIN = [1, 5, 30, 120, 720];
@@ -122,10 +126,22 @@ async function registrarEntrega(e, r) {
 async function entregar(e) {
   const w = await linha('SELECT * FROM webhooks WHERE id = $1', [e.webhook_id]);
   if (!w || !w.ativo) { await query(`UPDATE webhook_entregas SET situacao = 'erro', erro = 'Webhook desativado.' WHERE id = $1`, [e.id]); return; }
-  const segredo = decifrar(w.segredo_cifrado, CONTEXTO.webhook(w.conta_id));
-  const corpo = JSON.stringify({ id: e.id, evento: e.evento, criado_em: e.criado_em, dados: e.dados });
-  const r = segredo ? await postar(w.url, corpo, { 'X-Rito-Evento': e.evento, 'X-Rito-Entrega': String(e.id), 'X-Rito-Assinatura': assinar(segredo, Math.floor(Date.now() / 1000), corpo) })
-    : { status: null, erro: 'Segredo do webhook ilegível (chave mestra trocada?). Crie o webhook de novo.' };
+  let r;
+  if (w.tipo === 'telegram') {
+    const token = decifrar(w.segredo_cifrado, CONTEXTO.telegram(w.conta_id));
+    if (!token) { r = { status: null, erro: 'Token do Telegram ilegível (chave mestra trocada?). Reconfigure o canal.' }; }
+    else {
+      const dados = Array.isArray(e.dados) ? e.dados : (e.dados ? [e.dados] : []);
+      const texto = mensagemTelegram(e.evento, dados, process.env.RITO_URL_PUBLICA);
+      const resultado = await postar(urlEnvio(token), corpoEnvio(w.destino, texto), {});
+      r = { ...resultado, erro: limparErro(resultado.erro ?? (resultado.status && resultado.status >= 400 ? `HTTP ${resultado.status}` : null), token) };
+    }
+  } else {
+    const segredo = decifrar(w.segredo_cifrado, CONTEXTO.webhook(w.conta_id));
+    const corpo = JSON.stringify({ id: e.id, evento: e.evento, criado_em: e.criado_em, dados: e.dados });
+    r = segredo ? await postar(w.url, corpo, { 'X-Rito-Evento': e.evento, 'X-Rito-Entrega': String(e.id), 'X-Rito-Assinatura': assinar(segredo, Math.floor(Date.now() / 1000), corpo) })
+      : { status: null, erro: 'Segredo do webhook ilegível (chave mestra trocada?). Crie o webhook de novo.' };
+  }
   await registrarEntrega(e, r);
 }
 
@@ -170,10 +186,10 @@ export function iniciarWebhooks() {
 }
 
 // ---------- rotas (só o responsável) ----------
-const apresentar = (w) => ({ id: w.id, url: w.url, eventos: w.eventos, ativo: w.ativo, falhas_seguidas: w.falhas_seguidas, ultimo_erro: w.ultimo_erro, criado_em: w.criado_em });
-function eventosDe(lista) {
-  if (!Array.isArray(lista) || !lista.length) falha(400, `eventos: lista com um ou mais de: ${EVENTOS.join(', ')}.`);
-  if (!lista.every((e) => EVENTOS.includes(e))) falha(400, `Evento desconhecido (use: ${EVENTOS.join(', ')}).`);
+const apresentar = (w) => ({ id: w.id, url: w.url, tipo: w.tipo, destino: w.destino ?? null, eventos: w.eventos, ativo: w.ativo, falhas_seguidas: w.falhas_seguidas, ultimo_erro: w.ultimo_erro, criado_em: w.criado_em });
+function eventosDe(lista, permitidos = EVENTOS) {
+  if (!Array.isArray(lista) || !lista.length) falha(400, `eventos: lista com um ou mais de: ${permitidos.join(', ')}.`);
+  if (!lista.every((e) => permitidos.includes(e))) falha(400, `Evento não permitido (use: ${permitidos.join(', ')}).`);
   return [...new Set(lista)];
 }
 
@@ -184,9 +200,20 @@ export async function rotasWebhooks(req, caminho, corpo, u) {
   let r;
   if (caminho === '/api/webhooks' && m === 'GET') return [200, { webhooks: (await linhas('SELECT * FROM webhooks ORDER BY id')).map(apresentar), eventos: EVENTOS }];
   if (caminho === '/api/webhooks' && m === 'POST') {
+    if (Number((await linha('SELECT count(*) AS n FROM webhooks')).n) >= 10) falha(409, 'Limite de 10 webhooks por escritório.');
+    if (corpo.tipo === 'telegram') {
+      if (!tokenValido(corpo.token)) falha(400, 'Token do bot inválido (formato: 123456789:AAH…).');
+      if (!chatValido(String(corpo.chat_id ?? ''))) falha(400, 'chat_id inválido (use o ID numérico do chat).');
+      const eventos = eventosDe(corpo.eventos, EVENTOS_TELEGRAM);
+      const w = await linha(
+        `INSERT INTO webhooks (url, tipo, destino, eventos, segredo_cifrado, criado_por)
+         VALUES ('https://api.telegram.org', 'telegram', $1, $2, $3, $4) RETURNING *`,
+        [String(corpo.chat_id), eventos, cifrar(corpo.token, CONTEXTO.telegram(u.conta_id)), u.id],
+      );
+      return [201, { webhook: apresentar(w) }];
+    }
     const url = validarUrl(corpo.url);
     const eventos = eventosDe(corpo.eventos);
-    if (Number((await linha('SELECT count(*) AS n FROM webhooks')).n) >= 10) falha(409, 'Limite de 10 webhooks por escritório.');
     const segredo = `whsec_${crypto.randomBytes(24).toString('base64url')}`;
     const w = await linha('INSERT INTO webhooks (url, eventos, segredo_cifrado, criado_por) VALUES ($1, $2, $3, $4) RETURNING *', [url, eventos, cifrar(segredo, CONTEXTO.webhook(u.conta_id)), u.id]);
     return [201, { webhook: apresentar(w), segredo, aviso: 'Guarde o segredo agora: ele assina cada aviso e não aparece de novo.' }];
@@ -196,6 +223,20 @@ export async function rotasWebhooks(req, caminho, corpo, u) {
     if (m === 'PATCH') {
       const atual = await linha('SELECT * FROM webhooks WHERE id = $1', [id]);
       if (!atual) falha(404, 'Webhook não encontrado.');
+      if (atual.tipo === 'telegram') {
+        const novoToken = corpo.token !== undefined ? corpo.token : null;
+        if (novoToken !== null && !tokenValido(novoToken)) falha(400, 'Token do bot inválido.');
+        const novoChat = corpo.chat_id !== undefined ? String(corpo.chat_id) : null;
+        if (novoChat !== null && !chatValido(novoChat)) falha(400, 'chat_id inválido.');
+        const eventos = corpo.eventos !== undefined ? eventosDe(corpo.eventos, EVENTOS_TELEGRAM) : atual.eventos;
+        const segredoCifrado = novoToken ? cifrar(novoToken, CONTEXTO.telegram(u.conta_id)) : atual.segredo_cifrado;
+        const w = await linha(
+          `UPDATE webhooks SET destino = $2, eventos = $3, ativo = $4, segredo_cifrado = $5,
+           falhas_seguidas = CASE WHEN $4 THEN 0 ELSE falhas_seguidas END WHERE id = $1 RETURNING *`,
+          [id, novoChat ?? atual.destino, eventos, booleano(corpo.ativo, atual.ativo), segredoCifrado],
+        );
+        return [200, { webhook: apresentar(w) }];
+      }
       const w = await linha('UPDATE webhooks SET url = $2, eventos = $3, ativo = $4, falhas_seguidas = CASE WHEN $4 THEN 0 ELSE falhas_seguidas END WHERE id = $1 RETURNING *',
         [id, corpo.url === undefined ? atual.url : validarUrl(corpo.url), corpo.eventos === undefined ? atual.eventos : eventosDe(corpo.eventos), booleano(corpo.ativo, atual.ativo)]);
       return [200, { webhook: apresentar(w) }];
@@ -206,9 +247,10 @@ export async function rotasWebhooks(req, caminho, corpo, u) {
     }
   }
   if ((r = caminho.match(/^\/api\/webhooks\/(\d+)\/testar$/)) && m === 'POST') {
-    const w = await linha('SELECT id FROM webhooks WHERE id = $1', [Number(r[1])]);
+    const w = await linha('SELECT id, tipo FROM webhooks WHERE id = $1', [Number(r[1])]);
     if (!w) falha(404, 'Webhook não encontrado.');
-    const e = await linha(`INSERT INTO webhook_entregas (webhook_id, evento, dados) VALUES ($1, 'teste', $2) RETURNING *`, [w.id, JSON.stringify({ mensagem: 'Teste do webhook do Rito.' })]);
+    const dadosTeste = w.tipo === 'telegram' ? {} : { mensagem: 'Teste do webhook do Rito.' };
+    const e = await linha(`INSERT INTO webhook_entregas (webhook_id, evento, dados) VALUES ($1, 'teste', $2) RETURNING *`, [w.id, JSON.stringify(dadosTeste)]);
     await entregar(e);
     return [200, { entrega: await linha('SELECT id, situacao, resposta_status, erro FROM webhook_entregas WHERE id = $1', [e.id]) }];
   }
