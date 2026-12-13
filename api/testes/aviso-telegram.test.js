@@ -493,3 +493,20 @@ test('dados NULL na entrega Telegram não lança erro e a entrega é processada'
 
   await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
 });
+
+// ---------------------------------------------------------------- Achado 2: índice único por escritório
+test('segundo canal Telegram no mesmo escritório é rejeitado', async () => {
+  const criado1 = await req('POST', '/api/webhooks', {
+    cookie: cookieClean,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  assert.equal(criado1.status, 201, `primeiro canal deve ser criado: ${JSON.stringify(criado1.dados)}`);
+
+  const criado2 = await req('POST', '/api/webhooks', {
+    cookie: cookieClean,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: '-9999999999', eventos: ['intimacao.nova'] },
+  });
+  assert.notEqual(criado2.status, 201, `segundo canal deve ser rejeitado, recebeu ${criado2.status}`);
+
+  await req('DELETE', `/api/webhooks/${criado1.dados.webhook.id}`, { cookie: cookieClean });
+});
