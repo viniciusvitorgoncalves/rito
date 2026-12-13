@@ -464,3 +464,32 @@ test('Task 4: corpo da mensagem não contém numero_cnj mesmo que dados o tragam
 
   await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
 });
+
+// ---------------------------------------------------------------- Achado 1: dados NULL não derruba a rodada
+test('dados NULL na entrega Telegram não lança erro e a entrega é processada', async () => {
+  recebidosFake.length = 0;
+  respostaFake = 200;
+  const { comConta, query: q, linhas: ls } = await import('../src/db.js');
+  const { rodadaWebhooks } = await import('../src/webhooks.js');
+
+  const criado = await req('POST', '/api/webhooks', {
+    cookie: cookieDono,
+    corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: CHAT_FAKE, eventos: ['intimacao.nova'] },
+  });
+  assert.equal(criado.status, 201, JSON.stringify(criado.dados));
+  const whId = criado.dados.webhook.id;
+
+  // Insere entrega com dados NULL (typeof null === 'object' causava crash antes da correção)
+  await comConta(contaIdDono, () =>
+    q(`INSERT INTO webhook_entregas (webhook_id, evento, dados, proxima_tentativa)
+       VALUES ($1, 'intimacao.nova', NULL, now() - interval '1 second')`, [whId]));
+
+  await assert.doesNotReject(() => rodadaWebhooks(), 'rodada não deve lançar com dados NULL');
+
+  const entregas = await comConta(contaIdDono, () =>
+    ls('SELECT situacao FROM webhook_entregas WHERE webhook_id = $1', [whId]));
+  assert.ok(entregas.length > 0, 'deve ter entrega');
+  assert.ok(['entregue', 'pendente', 'erro'].includes(entregas[0].situacao), 'entrega deve ter situação válida');
+
+  await req('DELETE', `/api/webhooks/${whId}`, { cookie: cookieDono });
+});

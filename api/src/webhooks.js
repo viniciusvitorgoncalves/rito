@@ -196,7 +196,7 @@ export async function rodadaWebhooks({ limite = 50 } = {}) {
         if (!token) {
           r = { status: null, erro: 'Token do Telegram ilegível (chave mestra trocada?). Reconfigure o canal.' };
         } else {
-          const dados = itens.map((e) => (typeof e.dados === 'object' ? e.dados : {}));
+          const dados = itens.map((e) => (e.dados != null && typeof e.dados === 'object' ? e.dados : {}));
           const texto = mensagemTelegram(ref.evento, dados, process.env.RITO_URL_PUBLICA);
           const resultado = await postar(urlEnvio(token), corpoEnvio(ref.destino, texto), {});
           r = { ...resultado, erro: limparErro(resultado.erro ?? (resultado.status && resultado.status >= 400 ? `HTTP ${resultado.status}` : null), token) };
