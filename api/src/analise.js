@@ -9,6 +9,7 @@ import { linha, linhas } from './db.js';
 import { classificar, sugerirPrazo } from './movimentos.js';
 import { gerarTexto, lerIa, PROVEDORES } from './ia.js';
 import { sincronizando } from './monitor.js';
+import { textoDaPublicacao } from './texto-publicacao.js';
 
 const FUSO = () => process.env.APP_TIMEZONE || 'America/Sao_Paulo';
 const diaLocal = (ts) => new Date(ts).toLocaleDateString('en-CA', { timeZone: FUSO() });
@@ -51,7 +52,7 @@ export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now())
         EXISTS (SELECT 1 FROM prazos z WHERE z.movimentacao_id = m.id) AS tem_prazo
       FROM movimentacoes m WHERE m.processo_id = $1 ORDER BY m.data_hora DESC, m.id DESC LIMIT 400`, [processoId]);
   const ints = await linhas(`SELECT i.id, i.data_disponibilizacao, i.data_publicacao, i.tipo_comunicacao, i.tipo_documento, i.nome_orgao, i.link,
-        left(i.texto, 600) AS texto, i.lida_em,
+        left(i.texto, 20000) AS texto, i.lida_em,
         EXISTS (SELECT 1 FROM prazos z WHERE z.intimacao_id = i.id) AS tem_prazo
       FROM intimacoes i WHERE i.processo_id = $1 AND NOT i.cancelada AND i.principal_id IS NULL
       ORDER BY i.data_disponibilizacao DESC, i.id DESC LIMIT 100`, [processoId]);
@@ -73,7 +74,8 @@ export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now())
     linhaDoTempo.push({
       origem: 'djen', id: i.id, data: String(i.data_disponibilizacao).slice(0, 10), publicacao: i.data_publicacao ? String(i.data_publicacao).slice(0, 10) : null,
       nome: [i.tipo_comunicacao, i.tipo_documento].filter(Boolean).join(' · ') || 'Comunicação no DJEN', orgao: i.nome_orgao,
-      resumo: String(i.texto || '').replace(/\s+/g, ' ').trim().slice(0, 400), link: /^https?:\/\//.test(i.link || '') ? i.link : null,
+      // 20 mil caracteres: o cabeçalho HTML do DJEN (doctype, <style>) pode passar de 600 e o resumo sairia vazio
+      resumo: textoDaPublicacao(i.texto).replace(/\s+/g, ' ').trim().slice(0, 400), link: /^https?:\/\//.test(i.link || '') ? i.link : null,
       relevante: !/distribui/i.test(i.tipo_comunicacao || ''), tipo: 'intimacao', rotulo: 'Publicação no DJEN', nova: !i.lida_em, tem_prazo: i.tem_prazo,
     });
   }

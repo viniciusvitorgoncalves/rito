@@ -7,6 +7,7 @@ import { sugerirPrazo } from './movimentos.js';
 import { calcularVencimento } from './datas.js';
 import { calendarioDoTribunal, anosDoPrazo, avisosDoCalendario } from './calendarios.js';
 import { lerAjustes } from './ajustes.js';
+import { textoDaPublicacao } from './texto-publicacao.js';
 import { consultarOab, emSegundoPlano, consultandoDjen, estadoDjen, certidaoDaIntimacao } from './intimacoes.js';
 
 const UFS = new Set(['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI',
@@ -25,6 +26,10 @@ async function colunasSemCertidao() {
   return colunasCache;
 }
 
+// resumo da lista: texto da publicação sem HTML, numa linha só. A consulta traz até 20 mil caracteres porque o
+// cabeçalho HTML do DJEN (doctype, <style>) pode ocupar as primeiras centenas.
+const resumoDaPublicacao = (bruto) => textoDaPublicacao(bruto).replace(/\s+/g, ' ').trim().slice(0, 300);
+
 export function sugerirPrazoIntimacao(i) {
   const cnj = lerNumeroCnj(i.numero_limpo);
   const ctx = { segmento: cnj.segmento, grau: /juizado/i.test(i.nome_orgao || '') ? 'JE' : null };
@@ -37,7 +42,7 @@ const AVISO_REPUBLICACAO = 'Publicação anterior localizada neste processo — 
 const AVISO_REPUBLICACAO_SQL = AVISO_REPUBLICACAO.replace(/'/g, "''");
 const RESUMO = `i.id, i.numero_cnj, i.sigla_tribunal, i.tipo_comunicacao, i.tipo_documento, i.nome_orgao, i.nome_classe,
   i.data_disponibilizacao, i.data_publicacao, i.processo_id, i.oab_id, i.cancelada, i.lida_em IS NULL AS nova, i.link,
-  left(regexp_replace(coalesce(i.texto, ''), '\\s+', ' ', 'g'), 300) AS resumo,
+  left(i.texto, 20000) AS resumo,
   EXISTS (SELECT 1 FROM prazos z WHERE z.intimacao_id = i.id) AS tem_prazo, i.certidao IS NOT NULL AS tem_certidao, i.principal_id,
   (SELECT count(*) FROM intimacoes c WHERE c.principal_id = i.id)::int AS copias,
   EXISTS (SELECT 1 FROM intimacoes c WHERE c.principal_id = i.id AND c.data_disponibilizacao < i.data_disponibilizacao) AS republicada,
@@ -123,8 +128,9 @@ export async function rotasIntimacoes(req, caminho, corpo, u, params) {
     const desde = data(params.get('desde'), { campo: 'desde' });
     if (desde) { vals.push(desde); f.push(`i.data_disponibilizacao >= $${vals.length}`); }
     const limite = inteiro(params.get('limite'), { campo: 'limite', max: 500 }) || 100;
-    return [200, { intimacoes: await linhas(`SELECT ${RESUMO} FROM intimacoes i WHERE ${f.join(' AND ')}
-      ORDER BY i.data_disponibilizacao DESC, i.id DESC LIMIT ${limite}`, vals) }];
+    const lista = await linhas(`SELECT ${RESUMO} FROM intimacoes i WHERE ${f.join(' AND ')}
+      ORDER BY i.data_disponibilizacao DESC, i.id DESC LIMIT ${limite}`, vals);
+    return [200, { intimacoes: lista.map((i) => ({ ...i, resumo: resumoDaPublicacao(i.resumo) })) }];
   }
 
   if (caminho === '/api/intimacoes/lidas' && m === 'POST') {
@@ -160,7 +166,8 @@ export async function rotasIntimacoes(req, caminho, corpo, u, params) {
         inicio: rep.primeira_publicacao,
         ...(rep.republicada ? { republicada: true, aviso: `${AVISO_REPUBLICACAO} Início sugerido pela 1ª publicação (${rep.primeira_publicacao}); a desta é ${i.data_publicacao}.` } : {}),
       };
-      return [200, { intimacao: { ...i, ...rep }, prazos, prazo_sugerido: sugerido }];
+      // texto limpo na saída (o guardado fica intacto; a chave de deduplicação depende dele)
+      return [200, { intimacao: { ...i, ...rep, texto: textoDaPublicacao(i.texto) }, prazos, prazo_sugerido: sugerido }];
     }
     if (r[2] === 'lida' && m === 'POST') {
       await query('UPDATE intimacoes SET lida_em = COALESCE(lida_em, now()), lida_por = COALESCE(lida_por, $2) WHERE id = $1', [id, u.id]);
