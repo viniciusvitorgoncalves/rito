@@ -135,3 +135,67 @@ test('landing: title e description', () => {
   assert.ok(descricao.length >= 70 && descricao.length <= 170, `descrição com ${descricao.length} caracteres`);
   assert.ok(html.includes('<link rel="canonical" href="https://larissaresendeadv.com/">'));
 });
+
+const SITE = 'https://larissaresendeadv.com/';
+const meta = (atributo, nome) => {
+  const m = html.match(new RegExp(`<meta ${atributo}="${nome.replace(/[.:]/g, '\\$&')}" content="([^"]*)">`));
+  assert.ok(m, `falta <meta ${atributo}="${nome}">`);
+  return m[1];
+};
+
+test('landing: compartilhamento (Open Graph e Twitter)', () => {
+  const titulo = html.match(/<title>([^<]*)<\/title>/)[1];
+  const descricao = meta('name', 'description');
+  assert.equal(meta('property', 'og:type'), 'website');
+  assert.equal(meta('property', 'og:locale'), 'pt_BR');
+  assert.equal(meta('property', 'og:title'), titulo);
+  assert.equal(meta('property', 'og:description'), descricao);
+  assert.equal(meta('property', 'og:url'), SITE);
+  assert.equal(meta('name', 'twitter:card'), 'summary_large_image');
+
+  const imagem = meta('property', 'og:image');
+  assert.ok(imagem.startsWith(`${SITE}fotos/`), `og:image precisa ser absoluta em ${SITE}fotos/: ${imagem}`);
+  const arquivo = new URL(imagem.slice(SITE.length), raiz);
+  const tamanho = statSync(arquivo).size; // falha se a imagem não existir no disco
+  assert.ok(tamanho > 0 && tamanho <= 300 * 1024, `og:image com ${tamanho} bytes`);
+});
+
+test('landing: dados estruturados (JSON-LD)', () => {
+  const blocos = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.equal(blocos.length, 1, 'esperava um único bloco JSON-LD');
+  const bruto = blocos[0][1];
+  const dados = JSON.parse(bruto);
+  assert.equal(dados['@context'], 'https://schema.org');
+  assert.ok(['LegalService', 'Attorney'].includes(dados['@type']), dados['@type']);
+  assert.equal(dados.name, 'Larissa Resende advocacia');
+  assert.equal(dados.url, SITE);
+  assert.equal(dados.email, 'larissaresende.advogada@gmail.com');
+  assert.equal(dados.telephone, '+55 35 98414-7294');
+  assert.equal(dados.areaServed, 'BR');
+  assert.deepEqual(dados.knowsAbout, AREAS);
+  assert.equal(dados.description, meta('name', 'description'));
+  for (const chave of ['priceRange', 'address', 'aggregateRating', 'review', 'offers']) {
+    assert.ok(!(chave in dados), `JSON-LD não deve ter ${chave}`);
+  }
+  assert.doesNotMatch(bruto, /preç|grát|gratuit|garant/i);
+});
+
+test('landing: toda <img> tem alt; só o retrato tem alt descritivo', () => {
+  for (const [nome, pagina] of [['index.html', html], ['privacidade.html', privacidade]]) {
+    for (const [img] of pagina.matchAll(/<img\b[^>]*>/g)) {
+      assert.match(img, /\salt="[^"]*"/, `${nome}: <img> sem alt: ${img}`);
+      if (img.includes('data-foto="foto-5"')) assert.match(img, /alt="Retrato de Larissa Resende[^"]+"/);
+      else assert.match(img, /\salt=""/, `${nome}: imagem decorativa com alt preenchido: ${img}`);
+    }
+  }
+});
+
+test('landing: rodapé com privacidade, Provimento 205/2021 e imagens ilustrativas', () => {
+  const rodape = html.match(/<footer class="rodape">[\s\S]*?<\/footer>/)[0];
+  assert.match(rodape, /<a href="privacidade\.html">Política de privacidade<\/a>/);
+  assert.ok(textoVisivel(rodape).includes(
+    'Informações de caráter geral, nos termos do Provimento 205/2021 da OAB. Não há promessa de resultado.'
+  ));
+  assert.ok(textoVisivel(rodape).includes('Imagens ilustrativas'));
+  assert.doesNotMatch(rodape, /CREDITOS\.md/);
+});
