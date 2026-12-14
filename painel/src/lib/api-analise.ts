@@ -28,6 +28,12 @@ export interface EventoProcesso {
   prazo_sugerido?: PrazoSugerido | null;
   motivo?: string;
 }
+export interface SistemaProcesso {
+  codigo: string; // pje, eproc, esaj, projudi, outro
+  nome: string;
+  url_consulta: string | null;
+  observacao: string | null;
+}
 export interface AnaliseProcesso {
   processo: {
     id: number;
@@ -38,6 +44,8 @@ export interface AnaliseProcesso {
     grau: string | null;
     assuntos: string[];
     data_ajuizamento: string | null;
+    /** sistema do tribunal pelo mapa do Rito (nunca o "sistema" do DataJud); null se o tribunal não está no mapa */
+    sistema: SistemaProcesso | null;
   };
   situacao: {
     fase: { codigo: string; rotulo: string };
@@ -50,6 +58,8 @@ export interface AnaliseProcesso {
     falhas_seguidas: number;
     ultimo_erro: string | null;
     encontrado: boolean | null;
+    /** idade do dado do DataJud: defasado (mais de 30 dias) não vira "sem movimentação" */
+    datajud: { atualizado_em: string | null; dias: number | null; defasado: boolean } | null;
   };
   contagem: { andamentos: number; publicacoes: number; relevantes: number; novos: number; prazos_abertos: number };
   pede_atencao: EventoProcesso[];

@@ -205,6 +205,19 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
   }
 
   const { processo: p, situacao: s, contagem: c } = an;
+  // a consulta do eproc não aceita o número na URL: copia o número e abre a página oficial em outra aba.
+  // Falha ao copiar (navegador sem permissão) não impede a abertura.
+  const abrirNoEproc = async (numero: string, url: string) => {
+    let copiado = false;
+    try {
+      await navigator.clipboard.writeText(numero);
+      copiado = true;
+    } catch {
+      copiado = false;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setAviso(copiado ? 'Número copiado. Cole na consulta do eproc.' : `Não foi possível copiar. Digite o número ${numero} na consulta do eproc.`);
+  };
   const faseEncerrada = ['transitado', 'baixado', 'arquivado'].includes(s.fase.codigo);
 
   return (
@@ -214,6 +227,7 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
           <Migalha rotulo="Processos" onClick={onVoltar} />
           <span className="k-suave">·</span>
           <Pilula semPonto>{p.tribunal ? p.tribunal.toUpperCase() : 'Sem DataJud'}</Pilula>
+          {p.sistema && <span title={p.sistema.observacao || undefined}><Pilula semPonto tom="suave">{p.sistema.nome}</Pilula></span>}
           {p.grau && <Pilula semPonto tom="suave">{p.grau}</Pilula>}
           <Pilula tom={faseEncerrada ? 'suave' : 'ok'}>{s.fase.rotulo}</Pilula>
           <span className="truncate max-w-[520px]">{[p.classe, p.orgao_julgador].filter(Boolean).join(' · ')}</span>
@@ -231,6 +245,9 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
             className={disparando || sincronizando ? '[&_svg]:animate-spin' : ''}>
             {sincronizando ? 'Consultando…' : 'Atualizar DataJud'}
           </Botao>
+          {p.sistema?.codigo === 'eproc' && p.sistema.url_consulta && (
+            <Botao icone={ExternalLink} onClick={() => void abrirNoEproc(p.numero_cnj, p.sistema!.url_consulta!)}>Abrir no eproc</Botao>
+          )}
         </>}
       />
 
