@@ -11,10 +11,9 @@ import { gerarTexto, lerIa, PROVEDORES } from './ia.js';
 import { sincronizando } from './monitor.js';
 import { textoDaPublicacao } from './texto-publicacao.js';
 
-const FUSO = () => process.env.APP_TIMEZONE || 'America/Sao_Paulo';
-const diaLocal = (ts) => new Date(ts).toLocaleDateString('en-CA', { timeZone: FUSO() });
+import { avaliarDefasagem, avisoDefasagem, diaLocal, diasDesde } from './defasagem.js';
+
 const dm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const diasDesde = (iso, hoje) => Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${iso}T12:00:00Z`)) / 86400000);
 
 export const ROTULO_TIPO = {
   transito: 'Trânsito em julgado', sentenca: 'Sentença', acordao: 'Acórdão', decisao: 'Decisão', citacao: 'Citação',
@@ -44,7 +43,8 @@ function fase(eventos, p) {
 /** Junta os fatos do processo (só o que a RLS deixa a pessoa ver). null se o processo não existe/não é visível. */
 export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now()) } = {}) {
   const p = await linha(`SELECT id, numero_cnj, tribunal, segmento, classe, assuntos, orgao_julgador, grau, data_ajuizamento, nivel_sigilo,
-      monitorar, arquivado_em, encontrado, sincronizado_em, proxima_sincronizacao, falhas_seguidas, ultimo_erro, conta_id
+      monitorar, arquivado_em, encontrado, sincronizado_em, proxima_sincronizacao, falhas_seguidas, ultimo_erro, conta_id,
+      graus, datajud_atualizado_em
     FROM processos WHERE id = $1`, [processoId]);
   if (!p) return null;
   // uma consulta depois da outra: dentro de comConta() é a mesma conexão, e o pg não aceita consultas em paralelo nela
@@ -83,7 +83,9 @@ export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now())
 
   const relevantes = linhaDoTempo.filter((e) => e.relevante);
   const ultima = linhaDoTempo[0]?.data ?? null;
-  const parado = ultima ? diasDesde(ultima, hoje) : null;
+  // DataJud defasado: a idade da última movimentação é a idade do DADO, não do processo. Não vira "parado".
+  const defasagem = avaliarDefasagem({ graus: p.graus, datajudAtualizadoEm: p.datajud_atualizado_em, hoje });
+  const parado = ultima && !defasagem.defasado ? diasDesde(ultima, hoje) : null;
 
   // pede atenção: ato relevante dos últimos 60 dias sem prazo, intimação não lida, audiência designada
   const pedeAtencao = [];
@@ -100,6 +102,7 @@ export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now())
   const alertas = [];
   if (p.ultimo_erro) alertas.push(`Última consulta ao DataJud falhou: ${p.ultimo_erro}`);
   if (p.encontrado === false) alertas.push('O DataJud ainda não tem este processo (processo novo ou em segredo de justiça). As publicações do DJEN continuam chegando.');
+  if (defasagem.defasado) alertas.push(avisoDefasagem(defasagem));
   if (parado !== null && parado >= PARADO_DIAS && !['transitado', 'baixado', 'arquivado'].includes(f.codigo)) alertas.push(`Sem movimentação há ${parado} dias.`);
   if (Number(p.nivel_sigilo) > 0) alertas.push('Processo com nível de sigilo: o DataJud pode não mostrar todos os atos.');
 
@@ -111,6 +114,7 @@ export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now())
       fase: f, ultima_movimentacao: ultima, dias_sem_movimentacao: parado, monitorado: p.monitorar && !p.arquivado_em,
       sincronizando: sincronizando(p.conta_id, p.id), sincronizado_em: p.sincronizado_em, proxima_sincronizacao: p.proxima_sincronizacao,
       falhas_seguidas: p.falhas_seguidas, ultimo_erro: p.ultimo_erro, encontrado: p.encontrado,
+      datajud: { atualizado_em: defasagem.referencia, dias: defasagem.dias, defasado: defasagem.defasado },
     },
     contagem: { andamentos: movs.length, publicacoes: ints.length, relevantes: relevantes.length, novos: linhaDoTempo.filter((e) => e.nova).length, prazos_abertos: prazosAbertos.length },
     pede_atencao: pedeAtencao.slice(0, 20),
@@ -124,7 +128,7 @@ export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now())
 // resumo factual (o que a IA pode reescrever, sem acrescentar nada)
 export function resumoRegras({ p, fase: f, relevantes, pedeAtencao, prazosAbertos, ultima, parado }) {
   const linhas = [`Processo ${p.numero_cnj}${p.classe ? ` (${p.classe})` : ''}${p.orgao_julgador ? `, ${p.orgao_julgador}` : ''}.`, `Fase: ${f.rotulo}.`];
-  if (ultima) linhas.push(`Última movimentação em ${dm(ultima)}${parado ? ` (${parado} dias atrás)` : ' (hoje)'}.`);
+  if (ultima) linhas.push(`Última movimentação em ${dm(ultima)}${parado === null ? '' : parado ? ` (${parado} dias atrás)` : ' (hoje)'}.`);
   const recentes = relevantes.slice(0, 5).map((e) => `${dm(e.data)}: ${e.rotulo || e.nome}${e.origem === 'datajud' && e.rotulo && e.nome !== e.rotulo ? ` (${e.nome})` : ''}`);
   if (recentes.length) linhas.push(`Atos relevantes mais recentes: ${recentes.join('; ')}.`);
   if (pedeAtencao.length) linhas.push(`Pede atenção: ${pedeAtencao.slice(0, 4).map((e) => `${dm(e.data)} ${e.rotulo || e.nome} (${e.motivo.toLowerCase()})`).join('; ')}.`);
