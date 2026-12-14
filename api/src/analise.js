@@ -10,7 +10,7 @@ import { classificar, sugerirPrazo } from './movimentos.js';
 import { gerarTexto, lerIa, PROVEDORES } from './ia.js';
 import { sincronizando } from './monitor.js';
 import { textoDaPublicacao } from './texto-publicacao.js';
-
+import { sistemaDoProcesso } from './sistema-processo.js';
 import { avaliarDefasagem, avisoDefasagem, diaLocal, diasDesde } from './defasagem.js';
 
 const dm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -56,6 +56,7 @@ export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now())
         EXISTS (SELECT 1 FROM prazos z WHERE z.intimacao_id = i.id) AS tem_prazo
       FROM intimacoes i WHERE i.processo_id = $1 AND NOT i.cancelada AND i.principal_id IS NULL
       ORDER BY i.data_disponibilizacao DESC, i.id DESC LIMIT 100`, [processoId]);
+  const sistema = await sistemaDoProcesso(p.tribunal);
   const prazos = await linhas(`SELECT id, descricao, vencimento, situacao, movimentacao_id, intimacao_id FROM prazos WHERE processo_id = $1
       ORDER BY (situacao = 'aberto') DESC, vencimento`, [processoId]);
 
@@ -102,14 +103,15 @@ export async function analisarProcesso(processoId, { hoje = diaLocal(Date.now())
   const alertas = [];
   if (p.ultimo_erro) alertas.push(`Última consulta ao DataJud falhou: ${p.ultimo_erro}`);
   if (p.encontrado === false) alertas.push('O DataJud ainda não tem este processo (processo novo ou em segredo de justiça). As publicações do DJEN continuam chegando.');
-  if (defasagem.defasado) alertas.push(avisoDefasagem(defasagem));
+  if (defasagem.defasado) alertas.push(avisoDefasagem(defasagem, sistema?.nome));
   if (parado !== null && parado >= PARADO_DIAS && !['transitado', 'baixado', 'arquivado'].includes(f.codigo)) alertas.push(`Sem movimentação há ${parado} dias.`);
   if (Number(p.nivel_sigilo) > 0) alertas.push('Processo com nível de sigilo: o DataJud pode não mostrar todos os atos.');
 
   const resumo = resumoRegras({ p, fase: f, relevantes, pedeAtencao, prazosAbertos, ultima, parado });
   return {
     processo: { id: p.id, numero_cnj: p.numero_cnj, tribunal: p.tribunal, classe: p.classe, orgao_julgador: p.orgao_julgador, grau: p.grau,
-      assuntos: (p.assuntos || []).map((a) => (typeof a === 'string' ? a : a?.nome)).filter(Boolean), data_ajuizamento: p.data_ajuizamento },
+      assuntos: (p.assuntos || []).map((a) => (typeof a === 'string' ? a : a?.nome)).filter(Boolean), data_ajuizamento: p.data_ajuizamento,
+      sistema },
     situacao: {
       fase: f, ultima_movimentacao: ultima, dias_sem_movimentacao: parado, monitorado: p.monitorar && !p.arquivado_em,
       sincronizando: sincronizando(p.conta_id, p.id), sincronizado_em: p.sincronizado_em, proxima_sincronizacao: p.proxima_sincronizacao,
