@@ -68,6 +68,11 @@ em { font-style: italic; }
 .nav.no-escuro { background: rgba(31, 25, 21, 0.82); color: var(--branco); box-shadow: none; }
 .nav.no-escuro .botao { background: var(--branco); color: var(--tinta); }
 .nav-marca { font-family: var(--fonte-titulo); font-size: 25px; text-decoration: none; }
+/* logo: escura no menu claro, dourada quando o menu fica escuro */
+.nav-marca { display: block; line-height: 0; justify-self: start; }
+.nav-marca img { display: block; height: 62px; width: auto; }
+.nav-marca .marca-clara, .nav.no-escuro .nav-marca .marca-escura { display: none; }
+.nav.no-escuro .nav-marca .marca-clara { display: block; }
 .nav-links { display: flex; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(250, 248, 245, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .nav.no-escuro .nav-links { background: rgba(250, 248, 245, 0.08); }
 .nav-links a { padding: 8px 16px; border-radius: 999px; text-decoration: none; transition: background-color 0.25s, color 0.25s; }
@@ -75,7 +80,7 @@ em { font-style: italic; }
 .nav .botao { justify-self: end; }
 @media (max-width: 900px) { .nav { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; } .nav-links { display: none; } }
 /* nome longo do escritório: quebra em duas linhas no celular em vez de alargar a página */
-@media (max-width: 480px) { .nav-marca { font-size: 21px; line-height: 1.05; } }
+@media (max-width: 480px) { .nav-marca img { height: 46px; } }
 
 /* ─── 1. Topo: fica parado e a página sobe por cima ───────────────────
    pagina.js escreve --h (0 a 1) conforme o topo vai sendo coberto. */
@@ -90,7 +95,6 @@ em { font-style: italic; }
 .topo-fatos { position: absolute; z-index: 2; left: clamp(20px, 5vw, 80px); right: clamp(20px, 5vw, 80px); bottom: 28px; display: flex; gap: clamp(20px, 4vw, 64px); padding-top: 18px; border-top: 1px solid var(--linha); font-size: 14px; opacity: calc(1 - var(--h, 0) * 2); }
 .topo-fatos b { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cobre); }
 /* entrada do topo ao abrir a página */
-.js .topo-conteudo > *, .js .topo-fatos li { animation: entra 1.1s var(--suave) both; }
 .js .topo-conteudo > :nth-child(2) { animation-delay: 0.08s; }
 .js .topo-conteudo > :nth-child(3) { animation-delay: 0.18s; }
 .js .topo-conteudo > :nth-child(4) { animation-delay: 0.26s; }
