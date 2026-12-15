@@ -16,6 +16,9 @@ export function mensagemTelegram(evento, itens, urlPublica) {
     texto = n === 1
       ? 'Rito: 1 movimentação nova em processo acompanhado.'
       : `Rito: ${n} movimentações novas em processos acompanhados.`;
+  } else if (evento === 'lead.novo') {
+    // só a contagem: nome, telefone e mensagem do contato ficam no painel
+    texto = itens.length === 1 ? 'Rito: 1 contato novo pelo site.' : `Rito: ${itens.length} contatos novos pelo site.`;
   } else if (evento === 'teste') {
     return 'Rito: teste do aviso por Telegram. Se você recebeu esta mensagem, está funcionando.';
   } else {

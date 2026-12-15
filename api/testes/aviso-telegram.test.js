@@ -147,6 +147,14 @@ test('mensagemTelegram: processo.movimentacao_nova soma itens', async () => {
   assert.equal(msg, 'Rito: 5 movimentações novas em processos acompanhados. Abra o painel: https://p.test');
 });
 
+test('mensagemTelegram: lead.novo traz só a contagem, sem dados do contato', async () => {
+  const { mensagemTelegram } = await import('../src/telegram.js');
+  const um = mensagemTelegram('lead.novo', [{ lead_id: 7, origem: 'site' }], 'https://p.test');
+  assert.equal(um, 'Rito: 1 contato novo pelo site. Abra o painel: https://p.test');
+  const dois = mensagemTelegram('lead.novo', [{ lead_id: 7 }, { lead_id: 8 }], null);
+  assert.equal(dois, 'Rito: 2 contatos novos pelo site.');
+});
+
 test('mensagemTelegram: evento teste', async () => {
   const { mensagemTelegram } = await import('../src/telegram.js');
   const msg = mensagemTelegram('teste', [], 'https://p.test');

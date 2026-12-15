@@ -69,7 +69,8 @@ export type EventoWebhook =
   | 'processo.movimentacao_nova'
   | 'processo.nao_encontrado'
   | 'intimacao.nova'
-  | 'cliente.novo_processo';
+  | 'cliente.novo_processo'
+  | 'lead.novo';
 
 export interface Webhook {
   id: number;

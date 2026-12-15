@@ -1,6 +1,6 @@
 // Webhooks: o escritório recebe avisos em outro sistema (como os callbacks das APIs jurídicas comerciais).
 //
-// Eventos: processo.movimentacao_nova · processo.nao_encontrado · intimacao.nova · cliente.novo_processo · teste
+// Eventos: processo.movimentacao_nova · processo.nao_encontrado · intimacao.nova · cliente.novo_processo · lead.novo · teste
 // O corpo leva só identificadores e metadados (nunca o texto das publicações): o sistema que recebe busca o resto
 // pela API, com um token pessoal.
 // Cada entrega vai com:
@@ -20,9 +20,9 @@ import { cifrar, decifrar, CONTEXTO } from './segredos.js';
 import { tokenValido, chatValido, mensagemTelegram, corpoEnvio, urlEnvio, limparErro } from './telegram.js';
 
 // Eventos permitidos em canais Telegram (só os que têm template de mensagem)
-const EVENTOS_TELEGRAM = ['intimacao.nova', 'processo.movimentacao_nova'];
+const EVENTOS_TELEGRAM = ['intimacao.nova', 'processo.movimentacao_nova', 'lead.novo'];
 
-export const EVENTOS = ['processo.movimentacao_nova', 'processo.nao_encontrado', 'intimacao.nova', 'cliente.novo_processo'];
+export const EVENTOS = ['processo.movimentacao_nova', 'processo.nao_encontrado', 'intimacao.nova', 'cliente.novo_processo', 'lead.novo'];
 const ESPERAS_MIN = [1, 5, 30, 120, 720];
 
 // ---------- endereço permitido ----------

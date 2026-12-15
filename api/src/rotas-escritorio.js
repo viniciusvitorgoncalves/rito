@@ -6,6 +6,7 @@ import { ehJuridico, ehAdvogado, exigirJuridico, exigirAdvogado, exigirMembro, e
 import { calcularVencimento, motivoNaoUtil, somarDias, hoje } from './datas.js';
 import { calendarioDoTribunal, anosDoPrazo, avisosDoCalendario } from './calendarios.js';
 import { lerAjustes } from './ajustes.js';
+import { emitir } from './webhooks.js';
 import { equipeDoPedido } from './rotas-equipes.js';
 import { exigirFaturar } from './rotas-cobranca.js';
 
@@ -448,8 +449,12 @@ export async function rotaContatoPublico(req, caminho, corpo) {
     mensagem: texto(corpo.mensagem, { campo: 'a mensagem', max: 2000, obrigatorio: true }),
   };
   if (!l.telefone && !l.email) falha(400, 'Informe um telefone ou e-mail para o escritório responder.');
-  await comConta(contaId, () => query(`INSERT INTO leads (nome, telefone, email, mensagem, origem, consentiu_em, politica_versao)
-    VALUES ($1, $2, $3, $4, 'site', now(), $5)`, [l.nome, l.telefone, l.email, l.mensagem, politica]));
+  await comConta(contaId, async () => {
+    const novo = await linha(`INSERT INTO leads (nome, telefone, email, mensagem, origem, consentiu_em, politica_versao)
+      VALUES ($1, $2, $3, $4, 'site', now(), $5) RETURNING id`, [l.nome, l.telefone, l.email, l.mensagem, politica]);
+    // aviso (ex.: Telegram) sem dados pessoais: só o id do contato
+    await emitir('lead.novo', { lead_id: novo.id, origem: 'site' });
+  });
   return [201, { ok: true, mensagem: 'Mensagem enviada. O escritório vai responder pelo contato informado.' }];
 }
 

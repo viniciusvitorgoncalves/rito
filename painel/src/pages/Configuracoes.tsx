@@ -838,6 +838,7 @@ const ROTULO_EVENTO: Record<EventoWebhook, string> = {
   'processo.nao_encontrado': 'Processo não encontrado no DataJud',
   'intimacao.nova': 'Intimação nova (DJEN)',
   'cliente.novo_processo': 'Cliente apareceu em processo novo',
+  'lead.novo': 'Contato novo pelo site',
 };
 
 const ROTULO_ENTREGA: Record<EntregaWebhook['situacao'], string> = {
@@ -846,7 +847,7 @@ const ROTULO_ENTREGA: Record<EntregaWebhook['situacao'], string> = {
   erro: 'Falhou',
 };
 
-const EVENTOS_TELEGRAM: EventoWebhook[] = ['intimacao.nova', 'processo.movimentacao_nova'];
+const EVENTOS_TELEGRAM: EventoWebhook[] = ['intimacao.nova', 'processo.movimentacao_nova', 'lead.novo'];
 
 function AbaWebhooks() {
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
