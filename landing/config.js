@@ -19,5 +19,5 @@ window.RITO_LANDING = {
   // Endereço da API do Rito e ID numérico do escritório (conta_id em GET /api/eu).
   // Em produção, inclua o domínio desta landing em CORS_ORIGENS no .env da API.
   apiUrl: 'https://painel.larissaresendeadv.com',
-  contaId: null,
+  contaId: 1,
 };
