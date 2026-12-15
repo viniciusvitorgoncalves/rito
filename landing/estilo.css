@@ -70,7 +70,7 @@ em { font-style: italic; }
 .nav-marca { font-family: var(--fonte-titulo); font-size: 25px; text-decoration: none; }
 /* logo: escura no menu claro, dourada quando o menu fica escuro */
 .nav-marca { display: block; line-height: 0; justify-self: start; }
-.nav-marca img { display: block; height: 62px; width: auto; }
+.nav-marca img { display: block; height: 80px; width: auto; }
 .nav-marca .marca-clara, .nav.no-escuro .nav-marca .marca-escura { display: none; }
 .nav.no-escuro .nav-marca .marca-clara { display: block; }
 .nav-links { display: flex; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(250, 248, 245, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -80,7 +80,7 @@ em { font-style: italic; }
 .nav .botao { justify-self: end; }
 @media (max-width: 900px) { .nav { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; } .nav-links { display: none; } }
 /* nome longo do escritório: quebra em duas linhas no celular em vez de alargar a página */
-@media (max-width: 480px) { .nav-marca img { height: 46px; } }
+@media (max-width: 480px) { .nav-marca img { height: 60px; } }
 
 /* ─── 1. Topo: fica parado e a página sobe por cima ───────────────────
    pagina.js escreve --h (0 a 1) conforme o topo vai sendo coberto. */
