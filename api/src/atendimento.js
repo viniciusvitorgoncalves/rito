@@ -67,6 +67,8 @@ async function acharCliente(numero) {
 }
 
 const nomeEscritorio = async () => (await linha('SELECT nome FROM contas WHERE id = conta_atual()'))?.nome || 'escritório';
+// Para frases como "secretaria virtual do ...": põe a palavra "escritório" na frente se o nome ainda não a tiver (evita "do Larissa Resende").
+const rotuloEscritorio = async () => { const n = await nomeEscritorio(); return /^escrit[óo]rio\b/i.test(n) ? n : `escritório ${n}`; };
 const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 
 // id do WhatsApp na mensagem já enviada. Se o provedor repetir um id (único por escritório), a mensagem saiu do mesmo
@@ -188,7 +190,7 @@ export async function receber(contaId, { jid, numero = null, nome = null, texto,
       if (triagem) return { lead_id: reg.lead.lead_id, ...triagem };
       if (!reg.lead.avisar) return { acao: 'lead', lead_id: reg.lead.lead_id };
       const fora = foraDoExpediente(cfg) ? ` ${preencher(cfg.modelos.fora_expediente, { expediente: expedienteTexto(cfg) })}` : '';
-      return { acao: 'lead', lead_id: reg.lead.lead_id, resposta: await responder(contaId, conv, AVISO_LEAD(await nomeEscritorio()) + fora, { autor: 'sistema' }) };
+      return { acao: 'lead', lead_id: reg.lead.lead_id, resposta: await responder(contaId, conv, AVISO_LEAD(await rotuloEscritorio()) + fora, { autor: 'sistema' }) };
     }
 
     const feitas = await automaticasNaHora(conv.id);
@@ -221,7 +223,7 @@ export async function receber(contaId, { jid, numero = null, nome = null, texto,
     }
     if (pedido === 'menu') {
       const opcoes = [consultaveis.length && '1 - Andamento do seu processo', '2 - Falar com a equipe', '3 - Seus próximos compromissos'].filter(Boolean);
-      return { acao: 'menu', resposta: await responder(contaId, conv, `Olá${nomeCli ? `, ${nomeCli}` : ''}! Aqui é a secretaria virtual do ${await nomeEscritorio()}.\nPosso ajudar com:\n${opcoes.join('\n')}\nResponda com o número.${fora}`, { autor: 'sistema' }) };
+      return { acao: 'menu', resposta: await responder(contaId, conv, `Olá${nomeCli ? `, ${nomeCli}` : ''}! Aqui é a secretaria virtual do ${await rotuloEscritorio()}.\nPosso ajudar com:\n${opcoes.join('\n')}\nResponda com o número.${fora}`, { autor: 'sistema' }) };
     }
     if (pedido === 'agenda') return { acao: 'agenda', resposta: await responder(contaId, conv, await agendaDoCliente(cliente.id, cfg.fuso), { autor: 'sistema' }) };
     if (pedido === 'processo') {
