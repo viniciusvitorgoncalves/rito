@@ -153,8 +153,10 @@ em { font-style: italic; }
 /* cartão menor: três por linha, título mais baixo para caber "Salário-maternidade" */
 .cartao-area.menor { grid-column: span 4; min-height: 240px; }
 .cartao-area.menor h3 { font-size: clamp(28px, 2.5vw, 36px); }
+/* cartão médio: dois por linha (landing do planejamento) */
+.cartao-area.meio { grid-column: span 6; min-height: 240px; }
 @media (max-width: 900px) {
-  .cartao-area.menor { grid-column: 1 / -1; }
+  .cartao-area.menor, .cartao-area.meio { grid-column: 1 / -1; }
   .cabeca { grid-template-columns: 1fr; }
   .cabeca-texto { justify-self: start; }
   .cartao-area, .cartao-area.grande { grid-column: 1 / -1; grid-row: auto; }

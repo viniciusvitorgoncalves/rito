@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Landing do tema "planejamento previdenciário". Textos aprovados pela Larissa: mudar só com aprovação. Estilo, config.js e pagina.js são os da página principal. -->
+<title>Planejamento previdenciário · Larissa Resende advocacia</title>
+<meta name="description" content="Planejamento previdenciário com atendimento online: leitura do CNIS, regras de transição, simulação de cenários e orientação sobre contribuições.">
+<link rel="canonical" href="https://larissaresendeadv.com/planejamento/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Larissa Resende advocacia">
+<meta property="og:title" content="Planejamento previdenciário · Larissa Resende advocacia">
+<meta property="og:description" content="Planejamento previdenciário com atendimento online: leitura do CNIS, regras de transição, simulação de cenários e orientação sobre contribuições.">
+<meta property="og:url" content="https://larissaresendeadv.com/planejamento/">
+<meta property="og:image" content="https://larissaresendeadv.com/fotos/og-imagem.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Larissa Resende advocacia, planejamento previdenciário com atendimento online">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "LegalService",
+  "name": "Larissa Resende advocacia",
+  "url": "https://larissaresendeadv.com/planejamento/",
+  "image": "https://larissaresendeadv.com/fotos/og-imagem.jpg",
+  "email": "larissaresende.advogada@gmail.com",
+  "telephone": "+55 35 98414-7294",
+  "areaServed": "BR",
+  "knowsAbout": ["Planejamento previdenciário", "CNIS", "Regras de transição", "Aposentadorias"],
+  "description": "Planejamento previdenciário com atendimento online: leitura do CNIS, regras de transição, simulação de cenários e orientação sobre contribuições."
+}
+</script>
+<meta name="theme-color" content="#efebe5">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../fontes/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fotos/foto-1.webp" as="image" media="(min-width: 761px)">
+<link rel="preload" href="../fotos/foto-1-celular.webp" as="image" media="(max-width: 760px)">
+<link rel="stylesheet" href="../estilo.css?v=3">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+
+<!-- ═══════════════ NAVEGAÇÃO ═══════════════ -->
+<nav class="nav" aria-label="Seções">
+  <!-- ✏️ ADAPTE: nome do escritório (também em config.js) -->
+  <a class="nav-marca" href="#topo" aria-label="Larissa Resende, advogada previdenciária: início"><img class="marca-escura" src="../fotos/logo-escura.webp" alt="" width="410" height="208"><img class="marca-clara" src="../fotos/logo-clara.webp" alt="" width="410" height="208"></a>
+  <div class="nav-links">
+    <a href="#areas">Serviços</a>
+    <a href="#quem">Sobre</a>
+    <a href="#como">Como funciona</a>
+    <a href="#duvidas">Dúvidas</a>
+  </div>
+  <a class="botao" href="#contato">Fale conosco</a>
+</nav>
+
+<!-- ═══════════════ 1. TOPO ═══════════════
+     Fica parado enquanto a página sobe por cima dele.
+     ✏️ ADAPTE: a foto de fundo (fotos/foto-1.webp no computador, fotos/foto-1-celular.webp no celular).
+     Deixe os objetos da foto do lado direito: o texto fica à esquerda. -->
+<header class="topo" id="topo">
+  <picture class="topo-foto">
+    <source media="(max-width: 760px)" srcset="../fotos/foto-1-celular.webp" data-foto="foto-1-celular">
+    <img data-foto="foto-1" src="../fotos/foto-1.webp" alt="" width="2400" height="1340" fetchpriority="high" decoding="async">
+  </picture>
+  <div class="topo-conteudo">
+    <!-- ✏️ ADAPTE: cidade e áreas, título e frase -->
+    <p class="olho">Planejamento previdenciário · Atendimento online</p>
+    <h1 class="topo-titulo">Sua aposentadoria,<br>com <em>planejamento</em></h1>
+    <p class="topo-frase">Entender seu histórico de contribuições, as regras que se aplicam ao seu caso e os caminhos possíveis antes de decidir quando e como se aposentar.</p>
+    <div class="topo-botoes">
+      <a class="botao botao-grande" data-cfg-wa="Olá, vi o site e gostaria de conversar sobre planejamento previdenciário." href="https://wa.me/5535984147294?text=Ol%C3%A1%2C%20vi%20o%20site%20e%20gostaria%20de%20conversar%20sobre%20planejamento%20previdenci%C3%A1rio." target="_blank" rel="noopener">Falar no WhatsApp</a>
+      <a class="link-seta" href="#como">Ver como funciona <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+  <!-- ✏️ ADAPTE: três fatos curtos (sem porcentagem de vitória nem preço: regra da OAB) -->
+  <ul class="topo-fatos" aria-label="Sobre o escritório">
+    <li><b>Registro</b><span data-cfg="oab">OAB 181929/MG e 127852/PR</span></li>
+    <li><b>Atendimento</b><span data-cfg="atendimento">online</span></li>
+    <li><b>Horário</b><span data-cfg="horarioLinha2">9h às 18h</span></li>
+  </ul>
+</header>
+
+<main class="folha">
+
+<!-- ═══════════════ 2. ÁREAS ═══════════════ -->
+<section class="areas" id="areas" aria-labelledby="areas-titulo">
+  <div class="dentro">
+    <div class="cabeca">
+      <div>
+        <p class="olho revela">(01) O que é o planejamento previdenciário</p>
+        <h2 id="areas-titulo" class="titulo revela">No que posso<br>ajudar</h2>
+      </div>
+      <p class="cabeca-texto revela">Análise do seu histórico no INSS (CNIS), do tempo de contribuição e das regras que valem para você, inclusive as regras de transição da Reforma da Previdência (EC 103/2019). O objetivo é mostrar os cenários possíveis, para você decidir com informação.</p>
+    </div>
+
+    <div class="bento">
+      <article class="cartao-area cartao-escuro grande revela">
+        <img class="cartao-foto" data-foto="foto-2" src="../fotos/foto-2.webp" alt="" width="900" height="900" loading="lazy" decoding="async">
+        <div class="cartao-corpo">
+          <span class="cartao-num">01</span>
+          <h3>Leitura do CNIS</h3>
+          <p>Conferir vínculos, períodos faltantes e possíveis erros no seu histórico de contribuições.</p>
+          <ul class="etiquetas"><li>Vínculos</li><li>Períodos faltantes</li><li>Possíveis erros</li></ul>
+        </div>
+      </article>
+      <article class="cartao-area revela">
+        <div class="cartao-corpo">
+          <span class="cartao-num">02</span>
+          <h3>Regras de transição</h3>
+          <p>Entender em qual regra você se enquadra depois da Reforma da Previdência.</p>
+          <ul class="etiquetas"><li>EC 103/2019</li><li>Sua regra</li></ul>
+        </div>
+      </article>
+      <article class="cartao-area cartao-foto-fundo revela">
+        <img class="cartao-foto" data-foto="foto-3" src="../fotos/foto-3.webp" alt="" width="900" height="655" loading="lazy" decoding="async">
+        <div class="cartao-corpo">
+          <span class="cartao-num">03</span>
+          <h3>Simulação de cenários</h3>
+          <p>Comparar caminhos e prazos diferentes, para decidir com informação.</p>
+        </div>
+      </article>
+      <article class="cartao-area meio revela">
+        <div class="cartao-corpo">
+          <span class="cartao-num">04</span>
+          <h3>Contribuições</h3>
+          <p>Orientação sobre como contribuir (empregado, autônomo, facultativo) e o que cada forma significa.</p>
+          <ul class="etiquetas"><li>Empregado</li><li>Autônomo</li><li>Facultativo</li></ul>
+        </div>
+      </article>
+      <article class="cartao-area meio revela">
+        <div class="cartao-corpo">
+          <span class="cartao-num">05</span>
+          <h3>Tempo especial e rural</h3>
+          <p>Verificar se há períodos que possam ser reconhecidos.</p>
+          <ul class="etiquetas"><li>Atividade especial</li><li>Trabalho rural</li></ul>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- Faixa de palavras que corre com o scroll. ✏️ ADAPTE: as palavras -->
+<div class="faixa" aria-hidden="true">
+  <p>Planejamento <i>✦</i> CNIS <i>✦</i> Regras de transição <i>✦</i> Simulação de cenários <i>✦</i> Contribuições <i>✦</i> Tempo especial e rural <i>✦</i> Planejamento <i>✦</i> CNIS <i>✦</i> Regras de transição <i>✦</i> Simulação de cenários <i>✦</i> Contribuições <i>✦</i> Tempo especial e rural <i>✦</i></p>
+</div>
+
+<!-- ═══════════════ 3. QUEM CUIDA DO SEU CASO ═══════════════ -->
+<section class="quem" id="quem" aria-labelledby="quem-titulo">
+  <div class="dentro quem-dentro">
+    <div class="quem-fotos revela">
+      <!-- Retrato da própria Larissa (539×713). Para trocar, envie outro em Configurações › Site. -->
+      <img class="quem-retrato" data-foto="foto-5" src="../fotos/foto-5.webp" alt="Retrato de Larissa Resende, advogada previdenciária" width="539" height="713" loading="lazy" decoding="async">
+      <img class="quem-detalhe" data-foto="foto-4" src="../fotos/foto-4.webp" alt="" width="900" height="1035" loading="lazy" decoding="async" data-mover data-y="-70">
+      <span class="quem-selo" data-mover data-y="40" data-giro="30" aria-hidden="true">
+        <svg viewBox="0 0 100 100"><defs><path id="circulo2" d="M50,50 m-37,0 a37,37 0 1,1 74,0 a37,37 0 1,1 -74,0"/></defs><text><textPath href="#circulo2">previdenciário · online · previdenciário · online ·</textPath></text></svg>
+        <b>⚖</b>
+      </span>
+    </div>
+    <div class="quem-texto">
+      <p class="olho revela">(02) Quem cuida do seu caso</p>
+      <h2 id="quem-titulo" class="titulo revela">Uma advogada,<br>do início ao fim</h2>
+      <!-- Texto aprovado pela Larissa: mudar só com aprovação do Vinicius. Se o painel preencher "apresentacao", ele substitui os quatro parágrafos. -->
+      <div class="quem-apresentacao revela" data-cfg="apresentacao">
+        <p>Aos 10 anos de idade, decidi que seguiria a carreira jurídica. Cresci com o direito previdenciário dentro de casa: meu pai é servidor do INSS desde os 18 anos, e eu ouvia, desde pequena, sobre as dificuldades e a burocracia que tantas pessoas enfrentam para conseguir um benefício.</p>
+        <p>Na faculdade, tive certeza de que era esse o meu caminho. Ao me formar, me especializei em Direito Previdenciário para poder atender, com dedicação, as necessidades de quem depende do INSS.</p>
+        <p>Desde então, atuo exclusivamente nessa área e sigo estudando todos os dias, porque as regras mudam e quem precisa de orientação merece uma advogada atualizada.</p>
+        <p>Sou também esposa e mãe, e é com esse olhar de família que recebo cada pessoa que chega até mim.</p>
+      </div>
+      <blockquote class="citacao revela">
+        <p data-cfg-citacao="citacao">“Cresci ouvindo sobre a burocracia que tantas pessoas enfrentam para conseguir um benefício.”</p>
+        <footer><span data-cfg="advogadoNome">Larissa Resende</span> <span>· <span data-cfg="oab">OAB 181929/MG e 127852/PR</span></span></footer>
+      </blockquote>
+      <dl class="fichas revela">
+        <div><dt>Formação</dt><dd data-cfg="formacao">Direito, PUC Minas</dd></div>
+        <div><dt>Especialização</dt><dd data-cfg="especializacao">Pós-graduação em Direito Previdenciário e Prática Previdenciária (Legale Educacional) e em Direito Processual Civil (FAVENI)</dd></div>
+        <div><dt>Atendimento</dt><dd data-cfg="atendimentoForma">Online, por WhatsApp e videochamada</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 4. COMO FUNCIONA ═══════════════
+     Faixa escura: ao rolar a página, os cartões andam para o lado. No celular viram uma lista.
+     ✏️ ADAPTE: os 3 passos (título, texto, itens e foto de cada cartão). -->
+<section class="palco" id="como" aria-labelledby="como-titulo">
+  <div class="palco-fixo">
+    <div class="palco-trilho">
+      <div class="palco-intro">
+        <p class="olho">(03) Como funciona</p>
+        <h2 id="como-titulo" class="titulo">Como o<br>atendimento<br><em>acontece</em></h2>
+        <p>Quatro passos, todos online, da primeira conversa à sua decisão.</p>
+        <span class="palco-dica" aria-hidden="true">Role para ver <i>→</i></span>
+      </div>
+      <article class="passo">
+        <div class="passo-foto"><img data-foto="foto-6" src="../fotos/foto-6.webp" alt="" width="1800" height="1200" loading="lazy" decoding="async"></div>
+        <div class="passo-texto">
+          <span class="passo-num">01</span>
+          <h3>Conversa</h3>
+          <p>Você conta sua situação por WhatsApp ou pelo formulário, sem sair de casa.</p>
+          <ul><li>WhatsApp ou formulário</li><li>Sem sair de casa</li><li>Sigilo desde o primeiro contato</li></ul>
+        </div>
+      </article>
+      <article class="passo">
+        <div class="passo-foto"><img data-foto="foto-2" src="../fotos/foto-2.webp" alt="" width="900" height="900" loading="lazy" decoding="async"></div>
+        <div class="passo-texto">
+          <span class="passo-num">02</span>
+          <h3>Documentos</h3>
+          <p>Combinamos uma conversa online e indicamos os documentos úteis, como o CNIS e a carteira de trabalho.</p>
+          <ul><li>CNIS</li><li>Carteira de trabalho</li><li>Comprovantes de períodos</li></ul>
+        </div>
+      </article>
+      <article class="passo">
+        <div class="passo-foto"><img data-foto="foto-3" src="../fotos/foto-3.webp" alt="" width="900" height="655" loading="lazy" decoding="async"></div>
+        <div class="passo-texto">
+          <span class="passo-num">03</span>
+          <h3>Análise</h3>
+          <p>Analisamos o histórico e explicamos o resultado, sem juridiquês.</p>
+          <ul><li>Histórico conferido</li><li>Regras aplicáveis</li><li>Resultado explicado</li></ul>
+        </div>
+      </article>
+      <article class="passo">
+        <div class="passo-foto"><img data-foto="foto-4" src="../fotos/foto-4.webp" alt="" width="900" height="1035" loading="lazy" decoding="async"></div>
+        <div class="passo-texto">
+          <span class="passo-num">04</span>
+          <h3>Decisão</h3>
+          <p>Você decide os próximos passos com as informações em mãos.</p>
+          <ul><li>Cenários à vista</li><li>Sem promessa de resultado</li><li>Você decide</li></ul>
+        </div>
+      </article>
+    </div>
+    <div class="palco-progresso" aria-hidden="true"><i></i></div>
+  </div>
+</section>
+
+<!-- ═══════════════ 5. DÚVIDAS ═══════════════ -->
+<section class="duvidas" id="duvidas" aria-labelledby="duvidas-titulo">
+  <div class="dentro duvidas-dentro">
+    <aside class="duvidas-lado">
+      <p class="olho revela">(04) Dúvidas</p>
+      <h2 id="duvidas-titulo" class="titulo revela">Antes da<br>primeira conversa</h2>
+      <div class="ajuda revela">
+        <img data-foto="foto-7" src="../fotos/foto-7.webp" alt="" width="1100" height="1210" loading="lazy" decoding="async">
+        <p><b>Não achou a sua?</b>Mande a pergunta pelo WhatsApp ou pelo formulário abaixo. A resposta vem de quem vai cuidar do caso.</p>
+        <a class="botao botao-claro" data-cfg-wa="Olá, tenho uma dúvida sobre planejamento previdenciário." href="https://wa.me/5535984147294?text=Ol%C3%A1%2C%20tenho%20uma%20d%C3%BAvida%20sobre%20planejamento%20previdenci%C3%A1rio." target="_blank" rel="noopener">Perguntar no WhatsApp</a>
+      </div>
+    </aside>
+    <!-- ✏️ ADAPTE: perguntas e respostas. Copie um <details> inteiro para criar mais uma. -->
+    <div class="duvidas-lista">
+      <details class="revela" open><summary><span>01</span>Preciso estar perto de me aposentar?</summary><p>Não. Quanto antes o histórico for conferido, mais tempo há para corrigir falhas.</p></details>
+      <details class="revela"><summary><span>02</span>Que documentos devo reunir?</summary><p>CNIS, carteira de trabalho e comprovantes de períodos que não aparecem no INSS.</p></details>
+      <details class="revela"><summary><span>03</span>O planejamento garante a aposentadoria?</summary><p>Não. Cada caso depende das regras e das provas. A análise mostra os caminhos possíveis, sem prometer resultado.</p></details>
+      <details class="revela"><summary><span>04</span>O atendimento é presencial?</summary><p>É online, por WhatsApp e videochamada.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 6. CONTATO ═══════════════ -->
+<section class="contato" id="contato" aria-labelledby="contato-titulo">
+  <div class="dentro">
+    <div class="contato-painel">
+      <img class="contato-estatua" data-foto="foto-7" src="../fotos/foto-7.webp" alt="" width="1100" height="1210" loading="lazy" decoding="async" data-mover data-y="-80">
+      <div class="contato-grade">
+        <div class="contato-texto">
+          <p class="olho">(05) Contato</p>
+          <h2 id="contato-titulo" class="contato-titulo">Vamos conversar<br>sobre o <em>seu caso</em></h2>
+          <p class="contato-frase">Conte brevemente o que aconteceu. O retorno é feito no horário de atendimento, das 9h às 18h.</p>
+          <div class="contato-botoes">
+            <a class="botao botao-cobre botao-grande" data-cfg-wa="Olá, vi o site e gostaria de conversar sobre planejamento previdenciário." href="https://wa.me/5535984147294?text=Ol%C3%A1%2C%20vi%20o%20site%20e%20gostaria%20de%20conversar%20sobre%20planejamento%20previdenci%C3%A1rio." target="_blank" rel="noopener">Falar no WhatsApp</a>
+            <a class="botao botao-contorno-claro botao-grande" data-cfg-mailto="email" href="mailto:larissaresende.advogada@gmail.com">Mandar e-mail</a>
+          </div>
+          <!-- ✏️ ADAPTE: atendimento, horário e contatos (também em config.js). Atendimento só online: sem endereço. -->
+          <dl class="contato-dados">
+            <div><dt>Atendimento</dt><dd>Online<br>por WhatsApp e vídeo</dd></div>
+            <div><dt>Horário</dt><dd><span data-cfg="horarioLinha1">Atendimento online</span><br><span data-cfg="horarioLinha2">9h às 18h</span></dd></div>
+            <div><dt>WhatsApp</dt><dd><a data-cfg-wa="Olá, vi o site e gostaria de conversar sobre planejamento previdenciário." href="https://wa.me/5535984147294?text=Ol%C3%A1%2C%20vi%20o%20site%20e%20gostaria%20de%20conversar%20sobre%20planejamento%20previdenci%C3%A1rio." target="_blank" rel="noopener"><span data-cfg="telefoneExibicao">+55 35 98414-7294</span></a><br><a data-cfg-mailto="email" href="mailto:larissaresende.advogada@gmail.com"><span data-cfg="email">larissaresende.advogada@gmail.com</span></a></dd></div>
+          </dl>
+        </div>
+
+        <!-- Formulário conectado a POST /api/publico/contato/:contaId (issue #17) -->
+        <form class="contato-form" id="form-contato" method="post" novalidate>
+          <h3>Enviar mensagem</h3>
+          <p class="contato-form-nota">Não informe CPF ou dados sigilosos aqui. Basta o essencial para retornarmos.</p>
+
+          <!-- Campo-armadilha anti-robô (a API descarta silenciosamente se preenchido) -->
+          <div class="campo-armadilha" aria-hidden="true">
+            <label for="contato-site">Site</label>
+            <input id="contato-site" name="site" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div class="campo">
+            <label for="contato-nome">Nome *</label>
+            <input id="contato-nome" name="nome" type="text" required maxlength="120" autocomplete="name" placeholder="Seu nome">
+          </div>
+
+          <div class="campo-duplo">
+            <div class="campo">
+              <label for="contato-telefone">Telefone / WhatsApp</label>
+              <input id="contato-telefone" name="telefone" type="tel" maxlength="30" autocomplete="tel" placeholder="(00) 00000-0000">
+            </div>
+            <div class="campo">
+              <label for="contato-email">E-mail</label>
+              <input id="contato-email" name="email" type="email" maxlength="200" autocomplete="email" placeholder="voce@exemplo.com">
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="contato-area">Área de interesse</label>
+            <select id="contato-area" name="area">
+              <option value="">Selecione (opcional)</option>
+              <option value="Planejamento previdenciário" selected>Planejamento previdenciário</option>
+              <option value="Aposentadorias">Aposentadorias</option>
+              <option value="Benefícios por incapacidade">Benefícios por incapacidade</option>
+              <option value="Revisões">Revisões</option>
+              <option value="BPC/LOAS">BPC/LOAS</option>
+              <option value="Auxílio-acidente">Auxílio-acidente</option>
+              <option value="Pensão por morte">Pensão por morte</option>
+              <option value="Salário-maternidade">Salário-maternidade</option>
+              <option value="Outro">Outro assunto</option>
+            </select>
+          </div>
+
+          <div class="campo">
+            <label for="contato-mensagem">Mensagem *</label>
+            <textarea id="contato-mensagem" name="mensagem" rows="3" required maxlength="1800" placeholder="Conte brevemente a situação e o melhor horário para retorno."></textarea>
+          </div>
+
+          <label class="campo-check">
+            <input id="contato-lgpd" name="lgpd" type="checkbox" required>
+            <span>Autorizo o uso destes dados apenas para retorno do meu contato, conforme a <a href="../privacidade.html">Política de Privacidade</a>.</span>
+          </label>
+
+          <p class="contato-status" id="contato-status" role="status" aria-live="polite"></p>
+
+          <button class="botao botao-cobre botao-grande" type="submit" id="contato-enviar">Enviar mensagem</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="rodape">
+  <div class="dentro">
+    <!-- ✏️ ADAPTE: nome e OAB -->
+    <p class="rodape-nome" data-cfg="escritorio">Larissa Resende advocacia</p>
+    <div class="rodape-linha">
+      <p class="rodape-nota"><span data-cfg="oab">OAB 181929/MG e 127852/PR</span> · Atendimento online, das 9h às 18h<br>Informações de caráter geral, nos termos do Provimento 205/2021 da OAB. Não há promessa de resultado.<br>Imagens ilustrativas · Modelo do <a href="https://github.com/matheusmongarde/rito" target="_blank" rel="noopener">Rito</a> (licença MIT)</p>
+      <nav class="rodape-links" aria-label="Rodapé"><a href="#areas">Áreas</a><a href="#quem">Sobre</a><a href="#como">Como funciona</a><a href="#duvidas">Dúvidas</a><a href="../privacidade.html">Política de privacidade</a><a href="#topo">Topo ↑</a></nav>
+    </div>
+  </div>
+</footer>
+
+<script src="../config.js"></script>
+<script src="../pagina.js"></script>
+</body>
+</html>
