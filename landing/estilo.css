@@ -73,16 +73,18 @@ em { font-style: italic; }
 .nav-marca img { display: block; height: 80px; width: auto; }
 .nav-marca .marca-clara, .nav.no-escuro .nav-marca .marca-escura { display: none; }
 .nav.no-escuro .nav-marca .marca-clara { display: block; }
-/* celular ou navegador no modo escuro: a logo preta some no fundo escurecido, usa a dourada (a borda fina segura o contraste se a página continuar clara) */
-@media (prefers-color-scheme: dark) {
-  .nav-marca .marca-escura { display: none; }
-  .nav-marca .marca-clara { display: block; filter: drop-shadow(0 0 0.6px rgba(31, 25, 21, 0.55)); }
-}
 .nav-links { display: flex; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(250, 248, 245, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .nav.no-escuro .nav-links { background: rgba(250, 248, 245, 0.08); }
 .nav-links a { padding: 8px 16px; border-radius: 999px; text-decoration: none; transition: background-color 0.25s, color 0.25s; }
 .nav-links a:hover { background: rgba(250, 248, 245, 0.9); color: var(--tinta); }
-.nav .botao { justify-self: end; }
+.nav-acoes { justify-self: end; display: flex; align-items: center; gap: 10px; }
+.tema-botao { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 1px solid var(--linha); background: rgba(250, 248, 245, 0.55); color: inherit; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background-color 0.25s, transform 0.2s; }
+.tema-botao:hover { background: rgba(250, 248, 245, 0.9); color: #1f1915; }
+.tema-botao:active { transform: scale(0.94); }
+.tema-botao svg { width: 20px; height: 20px; }
+.tema-botao .icone-sol { display: none; }
+.nav.no-escuro .tema-botao { border-color: rgba(250, 248, 245, 0.25); background: rgba(250, 248, 245, 0.08); }
+.nav.no-escuro .tema-botao:hover { background: rgba(250, 248, 245, 0.9); }
 @media (max-width: 900px) { .nav { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; } .nav-links { display: none; } }
 /* nome longo do escritório: quebra em duas linhas no celular em vez de alargar a página */
 @media (max-width: 480px) { .nav-marca img { height: 60px; } }
@@ -361,3 +363,45 @@ html:not(.js) .palco-trilho, .palco.estatico .palco-trilho { flex-wrap: wrap; tr
   .js .topo-conteudo > *, .js .topo-fatos li, .js .topo-foto img { animation: none; }
   .faixa p { transform: none; }
 }
+
+/* ─── Modo escuro (botão no menu; sem escolha salva, segue o aparelho) ─── */
+html[data-tema="escuro"] { color-scheme: dark; }
+html[data-tema="escuro"] body { background: #16120f; color: #efebe5; }
+/* áreas claras viram escuras: as variáveis de cor são trocadas só nelas */
+html[data-tema="escuro"] :is(.folha, .rodape, .privacidade, .topo) { --papel: #16120f; --papel-2: #211b17; --tinta: #efebe5; --tinta-2: #b9aea4; --cobre: #d9a27a; --linha: rgba(239, 235, 229, 0.16); }
+/* painéis que já são escuros nos dois temas voltam às variáveis do tema claro */
+html[data-tema="escuro"] :is(.palco, .contato-painel, .cartao-escuro, .cartao-foto-fundo, .chamada-plano, .ajuda) { --papel: #efebe5; --papel-2: #e4ded5; --tinta: #1f1915; --tinta-2: #6a5f57; --cobre: #a35f33; --linha: rgba(31, 25, 21, 0.14); }
+html[data-tema="escuro"] .cartao-area:not(.cartao-escuro):not(.cartao-foto-fundo):not(.largo) { background: #221c17; }
+html[data-tema="escuro"] .botao { color: #1f1915; }
+html[data-tema="escuro"] .botao:hover { color: #1f1915; background: var(--cobre-claro); }
+html[data-tema="escuro"] :is(.palco, .contato-painel, .chamada-plano, .ajuda) .botao { color: var(--branco); }
+html[data-tema="escuro"] :is(.palco, .contato-painel, .chamada-plano, .ajuda) .botao-claro { color: #1f1915; }
+html[data-tema="escuro"] .botao-cobre, html[data-tema="escuro"] .quem-selo, html[data-tema="escuro"] .duvidas details[open] summary::after { background: #a35f33; border-color: #a35f33; color: var(--branco); }
+html[data-tema="escuro"] .duvidas summary:hover::after { background: var(--tinta); color: #1f1915; }
+html[data-tema="escuro"] .link-seta:hover span { background: rgba(250, 248, 245, 0.14); }
+html[data-tema="escuro"] .quem-detalhe { box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5); }
+html[data-tema="escuro"] .folha { box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.45); }
+/* topo: a foto escurece e o texto fica claro */
+html[data-tema="escuro"] .topo { background: #14100d; }
+html[data-tema="escuro"] .topo-foto img { filter: brightness(0.5) contrast(1.05); }
+html[data-tema="escuro"] .topo::before { background: linear-gradient(90deg, rgba(22, 18, 15, 0.92) 0%, rgba(22, 18, 15, 0.6) 34%, rgba(22, 18, 15, 0) 58%); }
+html[data-tema="escuro"] .topo-frase { color: #d4c9bf; }
+html[data-tema="escuro"] .topo .botao { color: #1f1915; }
+@media (max-width: 760px) {
+  html[data-tema="escuro"] .topo::before { background: linear-gradient(180deg, rgba(22, 18, 15, 0.96) 0%, rgba(22, 18, 15, 0.82) 44%, rgba(22, 18, 15, 0) 70%); }
+  html[data-tema="escuro"] .topo .link-seta { background: rgba(22, 18, 15, 0.7); color: #efebe5; }
+}
+/* menu: sempre com letra clara e logo dourada */
+html[data-tema="escuro"] .nav { color: var(--branco); }
+html[data-tema="escuro"] .nav .nav-marca .marca-escura { display: none; }
+html[data-tema="escuro"] .nav .nav-marca .marca-clara { display: block; }
+html[data-tema="escuro"] .nav .nav-links { background: rgba(250, 248, 245, 0.08); }
+html[data-tema="escuro"] .nav .nav-links a:hover { color: #1f1915; }
+html[data-tema="escuro"] .nav .botao { background: var(--branco); color: #1f1915; }
+html[data-tema="escuro"] .nav .botao:hover { background: var(--cobre-claro); }
+html[data-tema="escuro"] .nav.rolou { background: rgba(22, 18, 15, 0.85); box-shadow: 0 1px 0 rgba(239, 235, 229, 0.12); }
+html[data-tema="escuro"] .nav .tema-botao { border-color: rgba(250, 248, 245, 0.25); background: rgba(250, 248, 245, 0.08); }
+html[data-tema="escuro"] .nav .tema-botao:hover { background: rgba(250, 248, 245, 0.9); color: #1f1915; }
+html[data-tema="escuro"] .tema-botao .icone-lua { display: none; }
+html[data-tema="escuro"] .tema-botao .icone-sol { display: block; }
+@media (max-width: 480px) { .nav-acoes { gap: 8px; } .tema-botao { width: 42px; height: 42px; } }

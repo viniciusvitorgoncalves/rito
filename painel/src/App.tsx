@@ -179,12 +179,15 @@ export function App() {
   // trocar a equipe no topo recarrega o conteúdo (as listas chegam recortadas pela API)
   const [versaoEquipe, setVersaoEquipe] = useState(0);
   const notif = useNotificacoes();
+  // Tema: vale o que a pessoa escolheu no botão; sem escolha salva, segue o aparelho (claro/escuro).
   const [temaEscuro, setTemaEscuro] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem('rito-tema') === 'escuro';
+      const salvo = window.localStorage.getItem('rito-tema');
+      if (salvo === 'escuro' || salvo === 'claro') return salvo === 'escuro';
     } catch {
-      return false;
+      // sem armazenamento: cai no tema do aparelho
     }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
   const [areasFechadas, setAreasFechadas] = useState<Set<string>>(() => new Set());
   const [sidebarCurta, setSidebarCurta] = useState<boolean>(() => {
@@ -198,12 +201,36 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('tema-escuro', temaEscuro);
-    try {
-      window.localStorage.setItem('rito-tema', temaEscuro ? 'escuro' : 'claro');
-    } catch {
-      // ignora armazenamento indisponível
-    }
   }, [temaEscuro]);
+
+  // sem escolha salva, acompanha o aparelho quando ele troca de claro para escuro
+  useEffect(() => {
+    const consulta = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!consulta) return;
+    const aoMudar = (e: MediaQueryListEvent) => {
+      try {
+        const salvo = window.localStorage.getItem('rito-tema');
+        if (salvo === 'escuro' || salvo === 'claro') return;
+      } catch {
+        // sem armazenamento: segue o aparelho
+      }
+      setTemaEscuro(e.matches);
+    };
+    consulta.addEventListener('change', aoMudar);
+    return () => consulta.removeEventListener('change', aoMudar);
+  }, []);
+
+  const alternarTema = () => {
+    setTemaEscuro((v) => {
+      const novo = !v;
+      try {
+        window.localStorage.setItem('rito-tema', novo ? 'escuro' : 'claro');
+      } catch {
+        // ignora armazenamento indisponível
+      }
+      return novo;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -854,7 +881,7 @@ export function App() {
           <div className="flex items-center justify-center">
             <button
               type="button"
-              onClick={() => setTemaEscuro((v) => !v)}
+              onClick={alternarTema}
               data-escuro={temaEscuro ? 'true' : 'false'}
               title={temaEscuro ? 'Alternar para modo claro' : 'Alternar para modo noturno'}
               aria-label={temaEscuro ? 'Alternar para modo claro' : 'Alternar para modo noturno'}
