@@ -73,6 +73,11 @@ em { font-style: italic; }
 .nav-marca img { display: block; height: 80px; width: auto; }
 .nav-marca .marca-clara, .nav.no-escuro .nav-marca .marca-escura { display: none; }
 .nav.no-escuro .nav-marca .marca-clara { display: block; }
+/* celular ou navegador no modo escuro: a logo preta some no fundo escurecido, usa a dourada (a borda fina segura o contraste se a página continuar clara) */
+@media (prefers-color-scheme: dark) {
+  .nav-marca .marca-escura { display: none; }
+  .nav-marca .marca-clara { display: block; filter: drop-shadow(0 0 0.6px rgba(31, 25, 21, 0.55)); }
+}
 .nav-links { display: flex; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(250, 248, 245, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .nav.no-escuro .nav-links { background: rgba(250, 248, 245, 0.08); }
 .nav-links a { padding: 8px 16px; border-radius: 999px; text-decoration: none; transition: background-color 0.25s, color 0.25s; }
@@ -121,7 +126,7 @@ em { font-style: italic; }
   .topo-frase { margin-top: 16px; font-size: 15.5px; }
   .topo-botoes { margin-top: 22px; }
   /* sobre a foto, o link perde contraste: fundo claro atrás dele */
-  .topo .link-seta { padding: 4px 16px 4px 4px; border-radius: 999px; background: rgba(250, 248, 245, 0.88); }
+  .topo .link-seta { padding: 4px 4px 4px 20px; border-radius: 999px; background: rgba(250, 248, 245, 0.88); }
   .topo-fatos { display: none; }
 }
 
