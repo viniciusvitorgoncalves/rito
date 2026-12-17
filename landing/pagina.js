@@ -4,6 +4,16 @@
 //   data-y="90"         quantos pixels ele desliza enquanto atravessa a tela (negativo = sobe)
 //   data-giro="8"       quantos graus ele gira no mesmo trecho
 //   data-escala="0.06"  quanto ele cresce (0.06 = 6%)
+// O topo é uma seção "sticky": o navegador não rola até ela pela âncora #topo. Rola até o início da página.
+// Fica antes de tudo e usa delegação de evento, para valer mesmo se o resto do script falhar ou o menu for refeito.
+document.addEventListener('click', (ev) => {
+  const link = ev.target.closest && ev.target.closest('a[href="#topo"]');
+  if (!link) return;
+  ev.preventDefault();
+  const calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: calmo ? 'auto' : 'smooth' });
+});
+
 (function () {
   const cfg = window.RITO_LANDING || null;
 
@@ -195,12 +205,6 @@
     el, y: +el.dataset.y || 0, giro: +el.dataset.giro || 0, escala: +el.dataset.escala || 0,
   }));
   if (calmo && palco) palco.classList.add('estatico');
-
-  // O topo é uma seção "sticky": o navegador não rola até ela pelo âncora #topo. Rola até o início da página.
-  document.querySelectorAll('a[href="#topo"]').forEach((a) => a.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    scrollTo({ top: 0, behavior: calmo ? 'auto' : 'smooth' });
-  }));
 
   let percurso = 0;
   function medir() {
