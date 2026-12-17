@@ -341,7 +341,10 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
                     {!!e.complementos?.length && <ul className="mt-1 space-y-0.5 text-xs text-neutral-600">{e.complementos.map((x, i) => <li key={i}>• {x}</li>)}</ul>}
                     {e.resumo && <p className="mt-1.5 line-clamp-4 text-xs leading-relaxed text-neutral-600">{e.resumo}</p>}
                     {(e.orgao || e.grau || e.publicacao) && (
-                      <p className="mt-1 text-[11px] text-neutral-400">{[e.orgao, e.grau, e.publicacao ? `publicada em ${dataBr(e.publicacao)}` : null].filter(Boolean).join(' · ')}</p>
+                      <p className="mt-1 text-[11px] text-neutral-400">{[e.orgao, e.grau, e.origem === 'djen' ? `disponibilizada em ${dataBr(e.data)}` : null, e.publicacao ? `publicada em ${dataBr(e.publicacao)}` : null].filter(Boolean).join(' · ')}</p>
+                    )}
+                    {e.origem === 'djen' && e.publicacao && (
+                      <p className="mt-0.5 text-[11px] text-neutral-400">Se houver prazo, ele começa a contar no primeiro dia útil depois da publicação (CPC, art. 224, §§ 2º e 3º).</p>
                     )}
                     {e.prazo_sugerido && !e.tem_prazo && (
                       <p className="mt-1.5 rounded-xl bg-[#faf9f7] px-2.5 py-1.5 text-[11px] text-neutral-600">
