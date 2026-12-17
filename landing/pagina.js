@@ -196,6 +196,12 @@
   }));
   if (calmo && palco) palco.classList.add('estatico');
 
+  // O topo é uma seção "sticky": o navegador não rola até ela pelo âncora #topo. Rola até o início da página.
+  document.querySelectorAll('a[href="#topo"]').forEach((a) => a.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    scrollTo({ top: 0, behavior: calmo ? 'auto' : 'smooth' });
+  }));
+
   let percurso = 0;
   function medir() {
     if (!palco || calmo || !largo.matches) { if (palco) palco.style.height = ''; percurso = 0; return; }
