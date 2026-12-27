@@ -522,3 +522,12 @@ test('segundo canal Telegram no mesmo escritório é rejeitado com 409', async (
 
   await req('DELETE', `/api/webhooks/${criado1.dados.webhook.id}`, { cookie: cookieClean });
 });
+
+test('dois canais Telegram criados ao mesmo tempo: só um passa (índice único)', async () => {
+  const corpo = (chat) => ({ cookie: cookieClean, corpo: { tipo: 'telegram', token: TOKEN_FAKE, chat_id: chat, eventos: ['intimacao.nova'] } });
+  const [a, b] = await Promise.all([req('POST', '/api/webhooks', corpo(CHAT_FAKE)), req('POST', '/api/webhooks', corpo('-8888888888'))]);
+  const status = [a.status, b.status].sort();
+  assert.deepEqual(status, [201, 409], `esperava um 201 e um 409, veio ${status}`);
+  const criado = a.status === 201 ? a : b;
+  await req('DELETE', `/api/webhooks/${criado.dados.webhook.id}`, { cookie: cookieClean });
+});

@@ -14,7 +14,9 @@ export function cabecalhosSeguranca() {
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
     'Cache-Control': 'no-store',
   };
-  if (process.env.COOKIE_SECURE === '1') {
+  // HSTS: com COOKIE_SECURE=1, ou em produção quando o endereço público (RITO_URL_PUBLICA) já é https
+  const httpsPublico = process.env.NODE_ENV === 'production' && /^https:\/\//i.test(String(process.env.RITO_URL_PUBLICA || '').trim());
+  if (process.env.COOKIE_SECURE === '1' || httpsPublico) {
     h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
   }
   return h;

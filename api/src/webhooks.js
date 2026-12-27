@@ -242,11 +242,18 @@ export async function rotasWebhooks(req, caminho, corpo, u) {
       if (!tokenValido(corpo.token)) falha(400, 'Token do bot inválido (formato: 123456789:AAH…).');
       if (!chatValido(String(corpo.chat_id ?? ''))) falha(400, 'chat_id inválido (use o ID numérico do chat).');
       const eventos = eventosDe(corpo.eventos, EVENTOS_TELEGRAM);
-      const w = await linha(
-        `INSERT INTO webhooks (url, tipo, destino, eventos, segredo_cifrado, criado_por)
-         VALUES ('https://api.telegram.org', 'telegram', $1, $2, $3, $4) RETURNING *`,
-        [String(corpo.chat_id), eventos, cifrar(corpo.token, CONTEXTO.telegram(u.conta_id)), u.id],
-      );
+      let w;
+      try {
+        w = await linha(
+          `INSERT INTO webhooks (url, tipo, destino, eventos, segredo_cifrado, criado_por)
+           VALUES ('https://api.telegram.org', 'telegram', $1, $2, $3, $4) RETURNING *`,
+          [String(corpo.chat_id), eventos, cifrar(corpo.token, CONTEXTO.telegram(u.conta_id)), u.id],
+        );
+      } catch (e) {
+        // dois cadastros ao mesmo tempo: o índice único (migração 060) barra o segundo
+        if (e?.code === '23505') falha(409, 'Já existe um canal Telegram para este escritório.');
+        throw e;
+      }
       return [201, { webhook: apresentar(w) }];
     }
     const url = validarUrl(corpo.url);

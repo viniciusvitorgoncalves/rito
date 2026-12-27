@@ -94,6 +94,9 @@ setInterval(() => { if (bancoAberto()) banco().query('DELETE FROM sessoes WHERE 
 // ---------- sessões ----------
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const PROXIES = Math.max(0, Number(process.env.TRUST_PROXY) || 0);
+// Atrás do Caddy sem TRUST_PROXY=1, todo acesso parece vir de 127.0.0.1: os limites por IP (login, cadastro, contato)
+// passam a valer para todos juntos e o IP gravado nas sessões e na auditoria fica errado.
+if (producao() && !PROXIES) console.warn('[auth] TRUST_PROXY não definido em produção: se há proxy reverso (Caddy) na frente, defina TRUST_PROXY=1 para ler o IP real.');
 export function ipDe(req) {
   if (PROXIES > 0) {
     const cadeia = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
