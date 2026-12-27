@@ -135,6 +135,8 @@ function resumirParaAuditoria(caminho, metodo, dados) {
   }
   if (caminho === '/api/equipe' && metodo === 'POST') return { acao: 'equipe.criar', entidade: 'equipe', entidadeId: dados?.usuario?.id, depois: { usuario_id: dados?.usuario?.id, papel: dados?.usuario?.papel } };
   if (/^\/api\/equipe\/\d+$/.test(caminho) && metodo === 'PATCH') return { acao: 'equipe.alterar_permissao', entidade: 'equipe', entidadeId: dados?.usuario?.id, depois: { usuario_id: dados?.usuario?.id, papel: dados?.usuario?.papel, acesso_processos: dados?.usuario?.acesso_processos, ativo: dados?.usuario?.ativo } };
+  if (/^\/api\/eu\/duas-etapas\/(ativar|desativar)$/.test(caminho) && metodo === 'POST') return { acao: `duas_etapas.${caminho.split('/').pop()}`, entidade: 'sessao' };
+  if (/^\/api\/equipe\/\d+\/duas-etapas$/.test(caminho) && metodo === 'DELETE') return { acao: 'equipe.desligar_duas_etapas', entidade: 'equipe', entidadeId: caminho.split('/')[3] };
   if (/^\/api\/equipe\/\d+\/senha$/.test(caminho) && metodo === 'POST') return { acao: 'equipe.nova_senha', entidade: 'equipe', entidadeId: caminho.split('/')[3] }; // nunca a senha
   if (/^\/api\/equipe\/\d+\/processos$/.test(caminho) && metodo === 'PUT') return { acao: 'equipe.alterar_processos', entidade: 'equipe', entidadeId: caminho.split('/')[3] };
   if (caminho === '/api/ajustes' && metodo === 'PUT') return { acao: 'ajustes.alterar', entidade: 'ajustes' };

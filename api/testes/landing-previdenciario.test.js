@@ -1,6 +1,7 @@
 // Conteúdo da landing da advocacia previdenciária: textos, links e retrato, lidos como arquivo (sem servidor).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 
 const raiz = new URL('../../landing/', import.meta.url);
@@ -9,7 +10,10 @@ const html = ler('index.html');
 const privacidade = ler('privacidade.html');
 const config = ler('config.js');
 
-const WHATSAPP = '5535984147294';
+// contatos: os do config.js são a referência; as páginas têm de repetir os mesmos
+const doConfig = (campo) => config.match(new RegExp(`\\b${campo}: '([^']+)'`))?.[1];
+const WHATSAPP = doConfig('whatsapp');
+const EMAIL = doConfig('email');
 const AREAS = [
   'Aposentadorias',
   'Benefícios por incapacidade',
@@ -48,9 +52,9 @@ function medidasWebp(buf) {
 }
 
 test('landing: config.js traz os dados reais', () => {
-  assert.match(config, /whatsapp: '5535984147294'/);
+  assert.match(WHATSAPP, /^55\d{11}$/);
   assert.match(config, /escritorio: 'Larissa Resende advocacia'/);
-  assert.match(config, /email: 'larissaresende\.advogada@gmail\.com'/);
+  assert.match(EMAIL, /^[^@\s]+@[^@\s]+\.[^@\s]+$/);
   assert.match(config, /oab: '[^']*181929[^']*127852[^']*'/);
   for (const resto of [/Seu Escritório/i, /Sua Cidade/i, /5500000000000/, /seuescritorio/]) {
     assert.doesNotMatch(config, resto);
@@ -169,8 +173,8 @@ test('landing: dados estruturados (JSON-LD)', () => {
   assert.ok(['LegalService', 'Attorney'].includes(dados['@type']), dados['@type']);
   assert.equal(dados.name, 'Larissa Resende advocacia');
   assert.equal(dados.url, SITE);
-  assert.equal(dados.email, 'larissaresende.advogada@gmail.com');
-  assert.equal(dados.telephone, '+55 35 98414-7294');
+  assert.equal(dados.email, EMAIL);
+  assert.equal(dados.telephone.replace(/\D/g, ''), WHATSAPP);
   assert.equal(dados.areaServed, 'BR');
   assert.deepEqual(dados.knowsAbout, AREAS);
   assert.equal(dados.description, meta('name', 'description'));
@@ -198,4 +202,16 @@ test('landing: rodapé com privacidade, Provimento 205/2021 e imagens ilustrativ
   ));
   assert.ok(textoVisivel(rodape).includes('Imagens ilustrativas'));
   assert.doesNotMatch(rodape, /CREDITOS\.md/);
+});
+
+test('landing: os scripts escritos nas páginas estão liberados na política (CSP) dos modelos do Caddy', () => {
+  const lerRaiz = (arq) => readFileSync(new URL(`../../${arq}`, import.meta.url), 'utf8');
+  const modelos = [lerRaiz('api/implantacao/site.caddy'), lerRaiz('INSTALAR.md')];
+  for (const pagina of [html, privacidade, ler('planejamento/index.html')]) {
+    for (const [, script] of pagina.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      const hash = `'sha256-${createHash('sha256').update(script).digest('base64')}'`;
+      for (const modelo of modelos) assert.ok(modelo.includes(hash), `falta ${hash} no modelo do Caddy`);
+    }
+    assert.doesNotMatch(pagina, /\son[a-z]+="|\sstyle="|<style/i, 'a política recusa evento e estilo escritos no HTML');
+  }
 });

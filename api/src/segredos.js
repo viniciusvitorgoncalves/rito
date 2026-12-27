@@ -29,6 +29,8 @@ export const CONTEXTO = {
   meta: (contaId) => `meta:conta:${contaId}`,
   // token do bot do Telegram
   telegram: (contaId) => `telegram:conta:${contaId}`,
+  // verificação em duas etapas: amarrado à pessoa
+  totp: (contaId, usuarioId) => `totp:usuario:${contaId}:${usuarioId}`,
 };
 const GERAL = 'geral'; // quem não passa contexto
 const aad = (contexto) => Buffer.from(`rito:${contexto ?? GERAL}`, 'utf8');

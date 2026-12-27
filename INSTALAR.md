@@ -132,11 +132,13 @@ painel.seuescritorio.com.br {
 	}
 
 	handle_path /landing/* {
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self'; img-src 'self' data: https://painel.seuescritorio.com.br; connect-src 'self' https://painel.seuescritorio.com.br; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		root * /opt/rito/app/landing
 		file_server
 	}
 
 	handle {
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		root * /opt/rito/app/painel/dist
 		try_files {path} /index.html
 		file_server
@@ -185,11 +187,13 @@ http://:8080 {
 	}
 
 	handle_path /landing/* {
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self'; img-src 'self' data: https://painel.seuescritorio.com.br; connect-src 'self' https://painel.seuescritorio.com.br; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		root * /opt/rito/app/landing
 		file_server
 	}
 
 	handle {
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		root * /opt/rito/app/painel/dist
 		try_files {path} /index.html
 		file_server

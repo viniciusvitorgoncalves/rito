@@ -65,6 +65,8 @@ requisições.
 | `POST /api/eu/senha` | `{ atual, nova }` |
 | `GET /api/equipe` · `POST /api/equipe` | dono cadastra `{ nome, email, papel: advogado\|estagiario\|secretaria, acesso_processos?: todos\|selecionados, oab? }`; volta `senha_provisoria` |
 | `PATCH /api/equipe/:id` | dono muda `papel`, `acesso_processos` ou `ativo` (desativar derruba as sessões) |
+| `GET /api/eu/duas-etapas` · `POST .../preparar` `{ senha }` · `POST .../ativar` `{ codigo }` · `POST .../desativar` `{ senha, codigo }` | verificação em duas etapas (TOTP). Ligada, `POST /api/auth/entrar` pede também `codigo` (responde 401 com `precisa_codigo: true`) |
+| `DELETE /api/equipe/:id/duas-etapas` | dono desliga as duas etapas de quem perdeu o celular e os códigos |
 | `POST /api/equipe/:id/senha` | dono gera outra `senha_provisoria` para quem perdeu a dela (derruba as sessões e revoga os tokens) |
 | `GET /api/equipe/:id/processos` · `PUT /api/equipe/:id/processos` | dono vê e escolhe `{ processo_ids: [...] }` que a pessoa enxerga no modo "selecionados" |
 | `POST /api/processos/:id/compartilhar` | `{ usuario_id, mensagem? }` advogado manda o processo para outro advogado (os dois passam a ver; aparece no Radar de quem recebe) |
@@ -886,7 +888,7 @@ e invalidação imediata em qualquer escrita da conta. O cache fica na memória 
 - Documentos **enviados** ao cliente e não abertos (entra quando o módulo de documentos for portado).
 - WhatsApp: mídia (áudio, foto, documento) só aparece como "mensagem sem texto"; aviso automático ao cliente quando
   chega novidade (hoje o advogado gera o resumo e envia).
-- Envio de e-mail (recuperação de senha, confirmação de cadastro, resumo diário) e 2FA.
+- Envio de e-mail (recuperação de senha, confirmação de cadastro, resumo diário).
 - Captcha no formulário público de contato (hoje: limite por IP e campo-armadilha).
 
 

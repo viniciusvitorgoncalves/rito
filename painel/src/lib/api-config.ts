@@ -10,6 +10,13 @@ export const contaApi = {
   /** PATCH /api/eu — a própria pessoa muda os dados; e-mail pede senha_atual; escritório só o responsável */
   atualizar: (dados: { nome?: string; email?: string; senha_atual?: string; oab?: string; telefone?: string; foto?: string | null; escritorio?: string }) =>
     api<SessaoRito>('/api/eu', { method: 'PATCH', body: dados }),
+  duasEtapas: () => api<{ ativa: boolean; codigos_restantes: number }>('/api/eu/duas-etapas'),
+  prepararDuasEtapas: (senha: string) =>
+    api<{ segredo: string; uri: string; qr: string | null }>('/api/eu/duas-etapas/preparar', { method: 'POST', body: { senha } }),
+  ativarDuasEtapas: (codigo: string) =>
+    api<{ codigos_recuperacao: string[] }>('/api/eu/duas-etapas/ativar', { method: 'POST', body: { codigo } }),
+  desativarDuasEtapas: (senha: string, codigo: string) =>
+    api<{ ok: boolean }>('/api/eu/duas-etapas/desativar', { method: 'POST', body: { senha, codigo } }),
 };
 
 // ---------------------------------------------------------------- ajustes (GET: todos · PUT: só o dono)

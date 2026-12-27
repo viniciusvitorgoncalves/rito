@@ -379,7 +379,95 @@ function AbaConta({ sessao, onSessao }: { sessao: SessaoRito; onSessao?: (s: Ses
           </div>
         </form>
       </Cartao>
+
+      <DuasEtapas />
     </div>
+  );
+}
+
+// Verificação em duas etapas: senha → chave ou QR no aplicativo → primeiro código → códigos de recuperação.
+function DuasEtapas() {
+  const [estado, setEstado] = useState<{ ativa: boolean; codigos_restantes: number } | null>(null);
+  const [chave, setChave] = useState<{ segredo: string; uri: string; qr: string | null } | null>(null);
+  const [codigos, setCodigos] = useState<string[] | null>(null);
+  const [senha, setSenha] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+
+  useEffect(() => { contaApi.duasEtapas().then(setEstado).catch((e) => setErro(mensagemDe(e, 'Erro ao carregar a verificação em duas etapas.'))); }, []);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setOk(null);
+    setSalvando(true);
+    try {
+      if (estado?.ativa) {
+        await contaApi.desativarDuasEtapas(senha, codigo);
+        setEstado({ ativa: false, codigos_restantes: 0 });
+        setOk('Verificação em duas etapas desligada.');
+      } else if (!chave) {
+        setChave(await contaApi.prepararDuasEtapas(senha));
+      } else {
+        const r = await contaApi.ativarDuasEtapas(codigo);
+        setCodigos(r.codigos_recuperacao);
+        setEstado({ ativa: true, codigos_restantes: r.codigos_recuperacao.length });
+        setChave(null);
+      }
+      setSenha('');
+      setCodigo('');
+    } catch (err) {
+      setErro(mensagemDe(err, 'Não foi possível concluir. Tente de novo.'));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const pedeSenha = !!estado && !chave;
+  const pedeCodigo = !!estado && (estado.ativa || !!chave);
+  return (
+    <Cartao titulo="Verificação em duas etapas" descricao="Além da senha, o login pede um código do aplicativo autenticador do celular (Google Authenticator, Microsoft Authenticator ou outro).">
+      <CaixaErro texto={erro} />
+      <CaixaSucesso texto={ok} />
+      {codigos && (
+        <div className="space-y-3">
+          <p className="text-sm text-[#1c2026]"><b>Ligada.</b> Guarde estes códigos de recuperação fora do celular. Cada um serve para entrar uma vez, e eles não aparecem de novo.</p>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono text-sm text-[#1c2026] select-text">{codigos.map((c) => <li key={c}>{c}</li>)}</ul>
+          <div className="flex justify-end"><button type="button" className={CLASSE_PRIMARIO} onClick={() => setCodigos(null)}>Já guardei</button></div>
+        </div>
+      )}
+      {estado && !codigos && (
+        <form onSubmit={enviar} className="space-y-3.5">
+          {estado.ativa && <p className="text-sm text-[#1c2026]"><b>Ligada.</b> Códigos de recuperação restantes: {estado.codigos_restantes}. Para desligar, confirme abaixo.</p>}
+          {chave && (
+            <div className="space-y-2 text-sm text-[#1c2026]">
+              <p>{chave.qr ? 'Leia o QR code no aplicativo ou digite a chave:' : 'Digite esta chave no aplicativo:'}</p>
+              {chave.qr && <img src={chave.qr} alt="QR code para o aplicativo autenticador" width={180} height={180} className="rounded-xl" />}
+              <p className="font-mono break-all select-text">{chave.segredo.match(/.{1,4}/g)?.join(' ')}</p>
+            </div>
+          )}
+          {pedeSenha && (
+            <div>
+              <Rotulo>Sua senha</Rotulo>
+              <input type="password" required aria-label="Sua senha" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} className={CLASSE_INPUT} />
+            </div>
+          )}
+          {pedeCodigo && (
+            <div>
+              <Rotulo>{chave ? 'Código de 6 dígitos que apareceu no aplicativo' : 'Código do aplicativo ou de recuperação'}</Rotulo>
+              <input required aria-label="Código" autoComplete="one-time-code" maxLength={20} value={codigo} onChange={(e) => setCodigo(e.target.value)} className={CLASSE_INPUT} />
+            </div>
+          )}
+          <div className="flex justify-end">
+            <button type="submit" disabled={salvando} className={estado.ativa ? CLASSE_SECUNDARIO : CLASSE_PRIMARIO}>
+              {salvando ? 'Aguarde...' : estado.ativa ? 'Desligar' : chave ? 'Confirmar e ligar' : 'Ligar'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Cartao>
   );
 }
 

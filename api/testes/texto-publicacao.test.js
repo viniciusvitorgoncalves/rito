@@ -53,3 +53,20 @@ test('linha do tempo: resumo legível mesmo com cabeçalho HTML maior que 600 ca
   const pub = a.linha_do_tempo.find((e) => e.origem === 'djen');
   assert.equal(pub.resumo, 'Ato ordinatório');
 });
+
+test('lista de intimações: pula o cabeçalho HTML no banco e traz só o começo do ato', async () => {
+  const { rotasIntimacoes } = await import('../src/rotas-intimacoes.js');
+  const { comConta } = await import('../src/db.js');
+  const id = await banco.criarProcesso();
+  const cabecalho = `<html><HEAD><style>${'p'.repeat(9000)}</style></HEAD><body>`;
+  await banco.criarIntimacao(id, `${cabecalho}<p>Intima&ccedil;&atilde;o com cabeçalho</p></body></html>`, '2026-11-03');
+  await banco.criarIntimacao(id, 'Texto puro, sem cabeçalho.', '2026-11-02');
+  await banco.criarIntimacao(id, `<p>Longa</p>${'a'.repeat(50000)}`, '2026-11-01');
+  const u = { id: 1, conta_id: banco.conta, papel: 'dono' };
+  const [status, corpo] = await comConta(banco.conta, () => rotasIntimacoes({ method: 'GET' }, '/api/intimacoes', {}, u, new URLSearchParams({ processo: String(id) })));
+  assert.equal(status, 200);
+  const resumos = corpo.intimacoes.map((i) => i.resumo);
+  assert.equal(resumos[0], 'Intimação com cabeçalho');
+  assert.equal(resumos[1], 'Texto puro, sem cabeçalho.');
+  assert.ok(resumos[2].startsWith('Longa aaa') && resumos[2].length === 300);
+});

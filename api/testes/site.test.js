@@ -168,6 +168,7 @@ test('landing/pagina.js preserva ?conta=ID entre páginas e ignora ?conta= invá
       requestAnimationFrame: () => {},
       document: {
         documentElement: { style: { setProperty: () => {} } },
+        addEventListener: () => {},
         querySelector: () => null,
         querySelectorAll: (sel) => (sel === 'a[href]' ? links : []),
         getElementById: () => null,

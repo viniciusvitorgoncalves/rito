@@ -339,6 +339,8 @@ export interface MembroEquipe {
   cargo_id?: number | null;
   cargo_nome?: string | null;
   cargo_cor?: string | null;
+  /** verificação em duas etapas ligada (só o responsável recebe) */
+  duas_etapas?: boolean;
 }
 
 export interface Honorario {
@@ -526,9 +528,9 @@ export const authApi = {
   eu: () => api<SessaoRito>('/api/eu'),
   /** instalação nova (sem escritório) mostra o passo a passo da primeira conta em vez do login */
   estado: () => api<{ primeira_conta: boolean; cadastro: boolean }>('/api/auth/estado'),
-  entrar: (email: string, senha: string) =>
+  entrar: (email: string, senha: string, codigo?: string) =>
     // a equipe escolhida é de quem estava logado neste navegador: outra pessoa (ou outro escritório) começa em "todas"
-    api<SessaoRito>('/api/auth/entrar', { method: 'POST', body: { email, senha } }).then((s) => { esquecerEquipe(); return s; }),
+    api<SessaoRito>('/api/auth/entrar', { method: 'POST', body: { email, senha, codigo } }).then((s) => { esquecerEquipe(); return s; }),
   cadastro: (dados: {
     escritorio: string;
     nome: string;
@@ -734,6 +736,8 @@ export const equipeApi = {
       ativo?: boolean;
     },
   ) => api<{ usuario: MembroEquipe }>(`/api/equipe/${id}`, { method: 'PATCH', body: dados }),
+  /** desliga as duas etapas de quem perdeu o celular e os códigos de recuperação */
+  desligarDuasEtapas: (id: number) => api<{ ok: boolean }>(`/api/equipe/${id}/duas-etapas`, { method: 'DELETE' }),
   /** outra senha provisória para quem perdeu a dela; aparece só nesta resposta */
   novaSenha: (id: number) =>
     api<{ usuario: { id: number; nome: string; email: string }; senha_provisoria: string }>(`/api/equipe/${id}/senha`, { method: 'POST' }),

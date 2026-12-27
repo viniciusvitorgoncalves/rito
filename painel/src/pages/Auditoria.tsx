@@ -6,6 +6,9 @@ import { auditoriaApi, ErroApi, type RegistroAuditoria } from '../lib/api';
 import { Botao, Busca, Paginado } from '../ui/kit';
 const ROTULO_ACAO: Record<string, string> = {
   'auth.cadastro': 'Escritório criado',
+  'duas_etapas.ativar': 'Verificação em duas etapas ligada',
+  'duas_etapas.desativar': 'Verificação em duas etapas desligada',
+  'equipe.desligar_duas_etapas': 'Duas etapas desligadas pelo responsável',
   'auth.entrar': 'Login no painel',
   'auth.sair': 'Logout',
   'cliente.criar': 'Cliente cadastrado',

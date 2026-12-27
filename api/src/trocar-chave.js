@@ -16,9 +16,10 @@ const ONDE = [
     gravar: (r, novos) => query('UPDATE wa_conexoes SET ia = ia || $1::jsonb WHERE conta_id = $2', [JSON.stringify(novos), r.conta_id]),
   },
   {
+    // o token do bot do Telegram fica na mesma coluna, com contexto próprio
     nome: 'Segredo dos webhooks',
-    ler: () => linhas('SELECT id, conta_id, segredo_cifrado FROM webhooks WHERE segredo_cifrado IS NOT NULL'),
-    campos: (r) => [['segredo_cifrado', r.segredo_cifrado, CONTEXTO.webhook(r.conta_id)]],
+    ler: () => linhas('SELECT id, conta_id, tipo, segredo_cifrado FROM webhooks WHERE segredo_cifrado IS NOT NULL'),
+    campos: (r) => [['segredo_cifrado', r.segredo_cifrado, (r.tipo === 'telegram' ? CONTEXTO.telegram : CONTEXTO.webhook)(r.conta_id)]],
     gravar: (r, novos) => query('UPDATE webhooks SET segredo_cifrado = $1 WHERE id = $2', [novos.segredo_cifrado, r.id]),
   },
   {
@@ -42,6 +43,13 @@ const ONDE = [
       const cols = Object.keys(novos);
       return query(`UPDATE meta_integracao SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE conta_id = $1`, [r.conta_id, ...cols.map((c) => novos[c])]);
     },
+  },
+  {
+    // usuarios não tem RLS (o login lê antes de saber o escritório): o filtro é na consulta
+    nome: 'Verificação em duas etapas',
+    ler: () => linhas('SELECT id, conta_id, totp_cifrado FROM usuarios WHERE conta_id = conta_atual() AND totp_cifrado IS NOT NULL'),
+    campos: (r) => [['totp_cifrado', r.totp_cifrado, CONTEXTO.totp(r.conta_id, r.id)]],
+    gravar: (r, novos) => query('UPDATE usuarios SET totp_cifrado = $1 WHERE id = $2', [novos.totp_cifrado, r.id]),
   },
   {
     nome: 'Credenciais do PJe (senha e certificado A1)',

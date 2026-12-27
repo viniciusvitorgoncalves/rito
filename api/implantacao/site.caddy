@@ -10,10 +10,29 @@ rito.exemplo.com.br {
 		-Server
 		-Via
 	}
+	# "?" = só quando a resposta ainda não tem: a API manda uma política mais fechada nos arquivos
+	header ?Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	request_body {
 		max_size 9MB
 	}
 	reverse_proxy 127.0.0.1:3000 {
 		header_down -Via
 	}
+}
+
+# Site do escritório (pasta landing/) no domínio principal. O painel aparece na política porque o formulário e as fotos
+# vêm da API dele. O sha256 é do único script escrito dentro das páginas (o teste da landing confere).
+exemplo.com.br {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self'; img-src 'self' data: https://rito.exemplo.com.br; connect-src 'self' https://rito.exemplo.com.br; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+	root * /opt/rito/app/landing
+	file_server
 }

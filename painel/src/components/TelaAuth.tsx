@@ -30,6 +30,8 @@ export function TelaAuth({ onAutenticado }: Props) {
 function Entrar({ onAutenticado }: Props) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [pedeCodigo, setPedeCodigo] = useState(false); // a pessoa usa verificação em duas etapas
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -38,8 +40,11 @@ function Entrar({ onAutenticado }: Props) {
     setErro(null);
     setCarregando(true);
     try {
-      onAutenticado(await authApi.entrar(email, senha));
+      onAutenticado(await authApi.entrar(email, senha, pedeCodigo ? codigo.trim() : undefined));
     } catch (err) {
+      const precisa = err instanceof ErroApi && (err.dados as { precisa_codigo?: boolean } | null)?.precisa_codigo === true;
+      if (precisa && !pedeCodigo) { setPedeCodigo(true); return; } // primeira vez: só abre o campo, não é erro
+      setCodigo('');
       setErro(err instanceof ErroApi ? err.message : 'Não deu para entrar. Tente de novo.');
     } finally {
       setCarregando(false);
@@ -60,12 +65,19 @@ function Entrar({ onAutenticado }: Props) {
         <h2>Entrar</h2>
         <label className="k-campo">
           <span>E-mail</span>
-          <input className="k-input" type="email" required autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="k-input" type="email" required autoComplete="email" autoFocus value={email} onChange={(e) => { setEmail(e.target.value); setPedeCodigo(false); setCodigo(''); }} />
         </label>
         <label className="k-campo">
           <span>Senha</span>
-          <input className="k-input" type="password" required autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} />
+          <input className="k-input" type="password" required autoComplete="current-password" value={senha} onChange={(e) => { setSenha(e.target.value); setPedeCodigo(false); setCodigo(''); }} />
         </label>
+        {pedeCodigo && (
+          <label className="k-campo">
+            <span>Código do aplicativo autenticador</span>
+            <input className="k-input" required autoFocus autoComplete="one-time-code" maxLength={20} value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+            <small>Sem o celular? Use um código de recuperação.</small>
+          </label>
+        )}
         {erro && <div role="alert" className="k-auth-erro">{erro}</div>}
         <button type="submit" disabled={carregando} className="k-botao k-botao-escuro k-auth-principal">
           {carregando ? 'Entrando…' : 'Entrar'}

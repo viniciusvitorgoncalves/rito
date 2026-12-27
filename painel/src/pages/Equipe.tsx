@@ -85,6 +85,16 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
     }
   }
 
+  async function desligarDuasEtapas(m: MembroEquipe) {
+    if (!window.confirm(`Desligar a verificação em duas etapas de ${m.nome}? Use só se a pessoa perdeu o celular e os códigos de recuperação. As sessões abertas caem.`)) return;
+    try {
+      await equipeApi.desligarDuasEtapas(m.id);
+      await carregar();
+    } catch (err) {
+      setErro(err instanceof ErroApi ? err.message : 'Erro ao desligar a verificação em duas etapas.');
+    }
+  }
+
   async function copiarAcesso() {
     if (!criadoRecente) return;
     try {
@@ -152,6 +162,16 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
                   ) : (
                     <span className="rounded-full bg-[#f3f1ec] px-2.5 py-0.5 text-[10px] font-semibold text-[#1c2026]">
                       {m.papel_rotulo}
+                    </span>
+                  )}
+                  {m.duas_etapas && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#f3f1ec] px-2 py-0.5 text-[10px] font-semibold text-[#1c2026]">
+                      Duas etapas
+                      {m.papel !== 'dono' && (
+                        <button type="button" onClick={() => void desligarDuasEtapas(m)} aria-label={`Desligar as duas etapas de ${m.nome}`} title="Desligar" className="cursor-pointer">
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
                     </span>
                   )}
                   {m.oab && (

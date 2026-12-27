@@ -7,6 +7,7 @@
 // os processos de que é responsável e os compartilhados com ele (migracoes/008, aplicado pelo banco).
 import crypto from 'node:crypto';
 import { banco, bancoAberto, query, linha, linhas, transacao } from './db.js';
+import * as duasEtapas from './duas-etapas.js';
 import { falha, texto, opcao, inteiro, verificarSetupTokenCadastro } from './http.js';
 
 export const PAPEIS = {
@@ -231,6 +232,13 @@ export async function rotasAuth(req, res, caminho, corpo) {
       WHERE lower(u.email) = $1 AND u.ativo AND c.ativo`, [mail])).rows[0];
     const ok = await conferirSenha(senha, u?.senha_hash || await HASH_FALSO());
     if (!u || !ok) falha(401, 'E-mail ou senha incorretos.');
+    // só depois da senha certa: quem erra a senha não descobre se a pessoa usa duas etapas
+    if (u.totp_ativo_em) {
+      if (!corpo.codigo) falha(401, 'Digite o código do aplicativo autenticador.', { precisa_codigo: true });
+      if (excedeu(`codigo:${u.id}`, 10, 15)) falha(429, 'Muitas tentativas. Espere alguns minutos e tente de novo.', { precisa_codigo: true });
+      if (!(await duasEtapas.conferirCodigo(u.id, u.conta_id, corpo.codigo))) falha(401, 'Código incorreto ou já usado. Espere o próximo e tente de novo.', { precisa_codigo: true });
+      limparTentativas(`codigo:${u.id}`);
+    }
     limparTentativas(`login-email-ip:${mail}:${ipDe(req)}`);
     await criarSessao(res, u.id, req);
     u.cargo = await (await import('./cargos.js')).cargoDoUsuario(u);
@@ -300,10 +308,10 @@ export async function rotasConta(req, caminho, corpo, u) {
 
   if (caminho === '/api/equipe' && req.method === 'GET') {
     const equipe = (await query(`SELECT u.id, u.nome, u.email, u.papel, u.oab, u.ativo, u.ultimo_acesso, u.acesso_processos,
-        u.cargo_id, cg.nome AS cargo_nome, cg.cor AS cargo_cor,
+        u.cargo_id, cg.nome AS cargo_nome, cg.cor AS cargo_cor, u.totp_ativo_em IS NOT NULL AS duas_etapas,
         (SELECT count(*) FROM processo_acessos a WHERE a.usuario_id = u.id)::int AS processos_liberados
       FROM usuarios u LEFT JOIN cargos cg ON cg.id = u.cargo_id WHERE u.conta_id = $1 ORDER BY u.ativo DESC, u.nome`, [u.conta_id])).rows;
-    return [200, { equipe: equipe.map((p) => ({ ...p, papel_rotulo: PAPEIS[p.papel].rotulo, acesso_processos: veTodosProcessos(p) ? 'todos' : 'selecionados' })) }];
+    return [200, { equipe: equipe.map(({ duas_etapas, ...p }) => ({ ...p, ...(u.papel === 'dono' ? { duas_etapas } : {}), papel_rotulo: PAPEIS[p.papel].rotulo, acesso_processos: veTodosProcessos(p) ? 'todos' : 'selecionados' })) }];
   }
 
   if (caminho === '/api/equipe' && req.method === 'POST') {
@@ -384,6 +392,15 @@ export async function rotasConta(req, caminho, corpo, u) {
     });
     return [200, { usuario, senha_provisoria: provisoria }];
   }
+  // perdeu o celular e os códigos de recuperação: o responsável desliga as duas etapas da pessoa (a senha continua a mesma)
+  if ((r = caminho.match(/^\/api\/equipe\/(\d+)\/duas-etapas$/)) && req.method === 'DELETE') {
+    exigirDono(u);
+    const alvo = await membro(Number(r[1]), u);
+    if (alvo.papel === 'dono') falha(400, 'O responsável desliga a própria verificação em Configurações.');
+    await duasEtapas.desligar(alvo.id);
+    await query('DELETE FROM sessoes WHERE usuario_id = $1', [alvo.id]);
+    return [200, { ok: true }];
+  }
   // processos que uma pessoa da equipe vê no modo "selecionados" (o responsável marca)
   if ((r = caminho.match(/^\/api\/equipe\/(\d+)\/processos$/))) {
     exigirDono(u);
@@ -404,6 +421,48 @@ export async function rotasConta(req, caminho, corpo, u) {
       FROM processos p LEFT JOIN processo_acessos a ON a.processo_id = p.id AND a.usuario_id = $1
       WHERE p.arquivado_em IS NULL ORDER BY p.id DESC`, [alvo.id]);
     return [200, { usuario: { id: alvo.id, nome: alvo.nome, papel: alvo.papel, acesso_processos: veTodosProcessos(alvo) ? 'todos' : 'selecionados' }, processos }];
+  }
+
+  // verificação em duas etapas da própria pessoa: preparar (chave e QR) → ativar (com um código) → desativar
+  if (caminho === '/api/eu/duas-etapas' || caminho.startsWith('/api/eu/duas-etapas/')) {
+    if (u.via_token) falha(403, 'Faça isso com login, não com token de API.');
+    const eu = await linha('SELECT senha_hash, totp_ativo_em, cardinality(totp_recuperacao) AS restantes FROM usuarios WHERE id = $1', [u.id]);
+    const ativa = !!eu.totp_ativo_em;
+    if (caminho === '/api/eu/duas-etapas' && req.method === 'GET') return [200, { ativa, codigos_restantes: ativa ? eu.restantes : 0 }];
+    if (req.method !== 'POST') return null;
+    const exigirSenha = async () => {
+      if (excedeu(`senha-atual:${u.id}`, 8, 15)) falha(429, 'Muitas tentativas. Espere alguns minutos.');
+      if (!(await conferirSenha(typeof corpo.senha === 'string' ? corpo.senha.slice(0, 1024) : '', eu.senha_hash))) falha(400, 'Senha atual incorreta.');
+    };
+    const exigirCodigo = async (opcoes) => {
+      if (excedeu(`codigo:${u.id}`, 10, 15)) falha(429, 'Muitas tentativas. Espere alguns minutos.');
+      if (!(await duasEtapas.conferirCodigo(u.id, u.conta_id, corpo.codigo, opcoes))) falha(400, 'Código incorreto ou já usado. Espere o próximo e tente de novo.');
+      limparTentativas(`codigo:${u.id}`);
+    };
+    if (caminho.endsWith('/preparar')) {
+      if (ativa) falha(409, 'A verificação em duas etapas já está ligada.');
+      await exigirSenha();
+      const dados = await duasEtapas.preparar(u);
+      if (!dados) falha(409, 'A verificação em duas etapas já está ligada.');
+      return [200, dados];
+    }
+    if (caminho.endsWith('/ativar')) {
+      if (ativa) falha(409, 'A verificação em duas etapas já está ligada.');
+      await exigirCodigo({ recuperacao: false });
+      const codigos = await duasEtapas.ativar(u.id);
+      if (!codigos) falha(409, 'A verificação em duas etapas já está ligada.');
+      // quem entrou antes só com a senha sai
+      await query('DELETE FROM sessoes WHERE usuario_id = $1 AND id <> $2', [u.id, u.sessao]);
+      return [200, { codigos_recuperacao: codigos }];
+    }
+    if (caminho.endsWith('/desativar')) {
+      if (!ativa) falha(409, 'A verificação em duas etapas já está desligada.');
+      await exigirSenha();
+      await exigirCodigo();
+      await duasEtapas.desligar(u.id);
+      return [200, { ok: true }];
+    }
+    return null;
   }
 
   if (caminho === '/api/eu/senha' && req.method === 'POST') {

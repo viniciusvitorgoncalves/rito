@@ -26,8 +26,8 @@ async function colunasSemCertidao() {
   return colunasCache;
 }
 
-// resumo da lista: texto da publicação sem HTML, numa linha só. A consulta traz até 20 mil caracteres porque o
-// cabeçalho HTML do DJEN (doctype, <style>) pode ocupar as primeiras centenas.
+// resumo da lista: texto da publicação sem HTML, numa linha só. O cabeçalho HTML do DJEN (doctype, <style>) pode
+// ocupar milhares de caracteres: a consulta o pula no banco e traz só o começo do ato (a lista vai até 500 linhas).
 const resumoDaPublicacao = (bruto) => textoDaPublicacao(bruto).replace(/\s+/g, ' ').trim().slice(0, 300);
 
 export function sugerirPrazoIntimacao(i) {
@@ -42,7 +42,7 @@ const AVISO_REPUBLICACAO = 'Publicação anterior localizada neste processo — 
 const AVISO_REPUBLICACAO_SQL = AVISO_REPUBLICACAO.replace(/'/g, "''");
 const RESUMO = `i.id, i.numero_cnj, i.sigla_tribunal, i.tipo_comunicacao, i.tipo_documento, i.nome_orgao, i.nome_classe,
   i.data_disponibilizacao, i.data_publicacao, i.processo_id, i.oab_id, i.cancelada, i.lida_em IS NULL AS nova, i.link,
-  left(i.texto, 20000) AS resumo,
+  (SELECT substr(i.texto, greatest(strpos(c.t, '</head>'), strpos(c.t, '</style>'), 1), 4000) FROM (SELECT lower(left(i.texto, 20000)) AS t) c) AS resumo,
   EXISTS (SELECT 1 FROM prazos z WHERE z.intimacao_id = i.id) AS tem_prazo, i.certidao IS NOT NULL AS tem_certidao, i.principal_id,
   (SELECT count(*) FROM intimacoes c WHERE c.principal_id = i.id)::int AS copias,
   EXISTS (SELECT 1 FROM intimacoes c WHERE c.principal_id = i.id AND c.data_disponibilizacao < i.data_disponibilizacao) AS republicada,
