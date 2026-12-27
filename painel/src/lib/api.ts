@@ -734,6 +734,9 @@ export const equipeApi = {
       ativo?: boolean;
     },
   ) => api<{ usuario: MembroEquipe }>(`/api/equipe/${id}`, { method: 'PATCH', body: dados }),
+  /** outra senha provisória para quem perdeu a dela; aparece só nesta resposta */
+  novaSenha: (id: number) =>
+    api<{ usuario: { id: number; nome: string; email: string }; senha_provisoria: string }>(`/api/equipe/${id}/senha`, { method: 'POST' }),
 };
 
 export const honorariosApi = {

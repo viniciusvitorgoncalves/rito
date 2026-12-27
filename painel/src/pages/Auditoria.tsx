@@ -31,6 +31,7 @@ const ROTULO_ACAO: Record<string, string> = {
   'lgpd.exportar_cliente': 'Exportação LGPD de cliente',
   'lgpd.anonimizar_cliente': 'Anonimização LGPD de cliente',
   'equipe.criar': 'Integrante adicionado',
+  'equipe.nova_senha': 'Nova senha provisória gerada',
   'equipe.alterar_permissao': 'Permissão da equipe alterada',
   'equipe.alterar_faturamento': 'Permissão financeira alterada',
   'equipe.alterar_processos': 'Processos da equipe alterados',

@@ -150,3 +150,38 @@ test('notificações: são os itens do Radar; marcar uma e marcar todas', async 
   assert.equal((await A('POST', '/api/notificacoes/lidas', { chaves: [123] })).status, 400);
   assert.equal((await A('POST', '/api/notificacoes/lidas', { chaves: Array(201).fill('x') })).status, 400);
 });
+
+test('nova senha provisória: só o responsável gera; a antiga, as sessões e os tokens param de valer', async () => {
+  const D = sessao(), P = sessao(), OUTRO = sessao();
+  assert.equal((await D('POST', '/api/auth/cadastro', { escritorio: 'Escritório Senha', nome: 'Dra. Dona Teste', email: 'dona@senha.test', senha: 'senha12345' })).status, 201);
+  assert.equal((await OUTRO('POST', '/api/auth/cadastro', { escritorio: 'Outro Escritório', nome: 'Dr. Outro Teste', email: 'outro@senha.test', senha: 'senha12345' })).status, 201);
+  const criado = (await D('POST', '/api/equipe', { nome: 'Pessoa Teste', email: 'pessoa@senha.test', papel: 'advogado' })).corpo;
+  const rota = `/api/equipe/${criado.usuario.id}/senha`;
+  assert.equal((await P('POST', '/api/auth/entrar', { email: 'pessoa@senha.test', senha: criado.senha_provisoria })).status, 200);
+  const token = (await P('POST', '/api/tokens', { nome: 'Teste', escopo: 'leitura', dias: 7 })).corpo.token;
+  const comToken = () => cru('GET', '/api/eu', { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal((await comToken()).status, 200);
+
+  assert.equal((await P('POST', rota, {})).status, 403, 'quem não é responsável não gera');
+  assert.equal((await OUTRO('POST', rota, {})).status, 404, 'outro escritório não alcança a pessoa');
+  assert.equal((await P('GET', '/api/eu')).status, 200, 'as recusas não mexem na sessão');
+
+  const r = await D('POST', rota, {});
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.ok(r.corpo.senha_provisoria);
+  assert.notEqual(r.corpo.senha_provisoria, criado.senha_provisoria);
+  assert.equal((await P('GET', '/api/eu')).status, 401, 'a sessão antiga cai');
+  assert.equal((await comToken()).status, 401, 'o token de API é revogado');
+  assert.equal((await sessao()('POST', '/api/auth/entrar', { email: 'pessoa@senha.test', senha: criado.senha_provisoria })).status, 401);
+  assert.equal((await sessao()('POST', '/api/auth/entrar', { email: 'pessoa@senha.test', senha: r.corpo.senha_provisoria })).status, 200);
+
+  const auditoria = await D('GET', '/api/auditoria');
+  assert.equal(auditoria.status, 200);
+  assert.ok(JSON.stringify(auditoria.corpo).includes('equipe.nova_senha'), 'fica na auditoria');
+  assert.ok(!JSON.stringify(auditoria.corpo).includes(r.corpo.senha_provisoria), 'a senha não vai para a auditoria');
+
+  const dona = (await D('GET', '/api/eu')).corpo.usuario.id;
+  assert.equal((await D('POST', `/api/equipe/${dona}/senha`, {})).status, 400, 'a do responsável não sai por aqui');
+  await D('PATCH', `/api/equipe/${criado.usuario.id}`, { ativo: false });
+  assert.equal((await D('POST', rota, {})).status, 409, 'conta desativada: reativar antes');
+});

@@ -367,6 +367,23 @@ export async function rotasConta(req, caminho, corpo, u) {
     }
     return [200, { usuario: { ...novo, papel_rotulo: PAPEIS[novo.papel].rotulo } }];
   }
+  // senha perdida (não há recuperação por e-mail): o responsável gera outra provisória, que aparece só nesta resposta.
+  // A anterior para de valer: as sessões caem e os tokens de API são revogados.
+  if ((r = caminho.match(/^\/api\/equipe\/(\d+)\/senha$/)) && req.method === 'POST') {
+    exigirDono(u);
+    const alvo = await membro(Number(r[1]), u);
+    if (alvo.papel === 'dono') falha(400, 'A senha do responsável é trocada em Configurações, com a senha atual.');
+    if (!alvo.ativo) falha(409, 'Reative a conta antes de gerar uma senha nova.');
+    const provisoria = senhaProvisoria();
+    const hash = await hashSenha(provisoria);
+    const usuario = await transacao(async () => {
+      const salvo = await linha('UPDATE usuarios SET senha_hash = $2 WHERE id = $1 RETURNING id, nome, email', [alvo.id, hash]);
+      await query('DELETE FROM sessoes WHERE usuario_id = $1', [alvo.id]);
+      await query('UPDATE tokens_api SET revogado_em = now() WHERE usuario_id = $1 AND revogado_em IS NULL', [alvo.id]);
+      return salvo;
+    });
+    return [200, { usuario, senha_provisoria: provisoria }];
+  }
   // processos que uma pessoa da equipe vê no modo "selecionados" (o responsável marca)
   if ((r = caminho.match(/^\/api\/equipe\/(\d+)\/processos$/))) {
     exigirDono(u);

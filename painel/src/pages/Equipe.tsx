@@ -73,6 +73,28 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
     }
   }
 
+  async function gerarSenha(m: MembroEquipe) {
+    if (!window.confirm(`Gerar uma nova senha provisória para ${m.nome}? A senha atual para de funcionar e as sessões abertas caem.`)) return;
+    setErro(null);
+    try {
+      const res = await equipeApi.novaSenha(m.id);
+      setCopiado(false);
+      setCriadoRecente({ nome: res.usuario.nome, email: res.usuario.email, senha: res.senha_provisoria });
+    } catch (err) {
+      setErro(err instanceof ErroApi ? err.message : 'Erro ao gerar a senha.');
+    }
+  }
+
+  async function copiarAcesso() {
+    if (!criadoRecente) return;
+    try {
+      await navigator.clipboard.writeText(`Acesso Rito\nE-mail: ${criadoRecente.email}\nSenha provisória: ${criadoRecente.senha}`);
+      setCopiado(true);
+    } catch {
+      setCopiado(false); // sem permissão para copiar: a senha continua na tela para copiar à mão
+    }
+  }
+
   async function alternarAtivo(m: MembroEquipe) {
     try {
       await equipeApi.atualizar(m.id, { ativo: !m.ativo });
@@ -104,37 +126,6 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
         <div className="flex items-start gap-2.5 rounded-2xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-800">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
           <span>{erro}</span>
-        </div>
-      )}
-
-      {criadoRecente && (
-        <div className="card-superficie rounded-[24px] p-5 bg-[#dff2ea]/60 border-[#bde3d3] space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#174f3d]">
-              Conta criada para {criadoRecente.nome} — copie a senha provisória agora (ela não aparece de novo)
-            </span>
-            <button type="button" onClick={() => setCriadoRecente(null)} className="cursor-pointer">
-              <X className="w-4 h-4 text-[#174f3d]" />
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="bg-white px-3 py-1.5 rounded-xl font-mono border border-black/[0.06]">
-              {criadoRecente.email} · <strong>{criadoRecente.senha}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard.writeText(
-                  `Acesso Rito\nE-mail: ${criadoRecente.email}\nSenha provisória: ${criadoRecente.senha}`,
-                );
-                setCopiado(true);
-              }}
-              className="inline-flex items-center gap-1 rounded-full bg-[#1c2026] text-white px-3 py-1.5 font-medium cursor-pointer"
-            >
-              {copiado ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              {copiado ? 'Copiado!' : 'Copiar acesso'}
-            </button>
-          </div>
         </div>
       )}
 
@@ -207,6 +198,15 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
                       {m.acesso_processos === 'todos' ? 'Restringir' : 'Liberar todos'}
                     </button>
                   )}
+                  {m.ativo && (
+                    <button
+                      type="button"
+                      onClick={() => void gerarSenha(m)}
+                      className="rounded-full border border-black/10 px-2.5 py-1 text-[11px] font-medium hover:border-[#1c2026] cursor-pointer"
+                    >
+                      Nova senha
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => void alternarAtivo(m)}
@@ -221,6 +221,29 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
           </div>
         ))}</Paginado>
       </div>
+
+      {/* em janela, e não no topo da página: a senha aparece uma vez só e não pode passar despercebida */}
+      {criadoRecente && (
+        <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="titulo-senha-provisoria" className="w-full max-w-md rounded-[26px] bg-white p-6 shadow-xl border border-black/10 space-y-4">
+            <h3 id="titulo-senha-provisoria" className="text-lg font-semibold text-[#1c2026]">Senha provisória de {criadoRecente.nome}</h3>
+            <p className="text-xs text-neutral-500">Copie agora: ela não aparece de novo. A pessoa troca a senha em Configurações, em Minha conta.</p>
+            <div className="rounded-xl border border-black/10 px-3 py-2.5 text-sm text-[#1c2026] space-y-1 break-all select-text">
+              <div>{criadoRecente.email}</div>
+              <div className="font-mono font-semibold">{criadoRecente.senha}</div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setCriadoRecente(null)} className="rounded-full border border-black/10 px-4 py-2 text-xs font-medium text-neutral-600 cursor-pointer">
+                Já copiei, fechar
+              </button>
+              <button type="button" onClick={() => void copiarAcesso()} className="inline-flex items-center gap-1 rounded-full bg-[#e07a5f] text-white px-5 py-2 text-xs font-medium cursor-pointer">
+                {copiado ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiado ? 'Copiado!' : 'Copiar acesso'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {modalNovo && (
         <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4">

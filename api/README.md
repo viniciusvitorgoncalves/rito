@@ -65,6 +65,7 @@ requisições.
 | `POST /api/eu/senha` | `{ atual, nova }` |
 | `GET /api/equipe` · `POST /api/equipe` | dono cadastra `{ nome, email, papel: advogado\|estagiario\|secretaria, acesso_processos?: todos\|selecionados, oab? }`; volta `senha_provisoria` |
 | `PATCH /api/equipe/:id` | dono muda `papel`, `acesso_processos` ou `ativo` (desativar derruba as sessões) |
+| `POST /api/equipe/:id/senha` | dono gera outra `senha_provisoria` para quem perdeu a dela (derruba as sessões e revoga os tokens) |
 | `GET /api/equipe/:id/processos` · `PUT /api/equipe/:id/processos` | dono vê e escolhe `{ processo_ids: [...] }` que a pessoa enxerga no modo "selecionados" |
 | `POST /api/processos/:id/compartilhar` | `{ usuario_id, mensagem? }` advogado manda o processo para outro advogado (os dois passam a ver; aparece no Radar de quem recebe) |
 | `DELETE /api/processos/:id/compartilhar/:uid` · `GET /api/processos/:id/acessos` | desfazer (quem compartilhou, quem recebeu ou o dono) · quem vê o processo e por quê |
